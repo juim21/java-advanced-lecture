@@ -1,0 +1,1530 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#7c3aed" />
+  <title>⚡ 실전 자바 고급편 (멀티스레드 · 동시성 · I/O · WAS · 리플렉션)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --border: #e2e8f0;
+      --accent: #7c3aed;
+      --accent-soft: #f5f3ff;
+      --accent-border: #ddd6fe;
+      --deep: #ea580c;
+      --deep-soft: #fff7ed;
+      --deep-border: #fed7aa;
+      --warn-bg: #fef2f2;
+      --warn-border: #fecaca;
+      --code-bg: #1e293b;
+      --code-header: #0f172a;
+      --code-text: #e2e8f0;
+      --inline-code-bg: #f1f5f9;
+      --inline-code-text: #be185d;
+      --shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+      --font-size: 16px;
+      --header-h: 56px;
+      --sidebar-w: 290px;
+    }
+    [data-theme="dark"] {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1e293b;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --border: #263248;
+      --accent: #a78bfa;
+      --accent-soft: rgba(139, 92, 246, 0.14);
+      --accent-border: rgba(167, 139, 250, 0.35);
+      --deep: #fb923c;
+      --deep-soft: rgba(251, 146, 60, 0.12);
+      --deep-border: rgba(251, 146, 60, 0.35);
+      --warn-bg: rgba(239, 68, 68, 0.12);
+      --warn-border: rgba(248, 113, 113, 0.35);
+      --code-bg: #0f172a;
+      --code-header: #020617;
+      --code-text: #e2e8f0;
+      --inline-code-bg: #1e293b;
+      --inline-code-text: #f472b6;
+      --shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", sans-serif;
+      font-size: var(--font-size); line-height: 1.75; word-break: keep-all; overflow-x: hidden;
+    }
+
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: var(--header-h);
+      background: color-mix(in srgb, var(--surface) 94%, transparent);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; padding: 0 10px; z-index: 250; gap: 6px;
+    }
+    .topbar-left { display: flex; align-items: center; gap: 4px; min-width: 0; }
+    .gnb-home {
+      display: inline-flex; align-items: center; gap: 5px; padding: 6px 9px; border-radius: 10px;
+      text-decoration: none; color: var(--text); font-size: 14px; font-weight: 800; white-space: nowrap;
+    }
+    .gnb-home:hover { background: var(--surface-2); }
+    .gnb-nav { display: flex; align-items: center; gap: 2px; list-style: none; margin: 0; padding: 0; }
+    .gnb-item { position: relative; }
+    .gnb-trigger {
+      appearance: none; border: 0; background: transparent; color: var(--text);
+      font-size: 13.5px; font-weight: 700; padding: 7px 9px; border-radius: 9px; cursor: pointer;
+      display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+    }
+    .gnb-trigger:hover, .gnb-item.open > .gnb-trigger { background: var(--surface-2); }
+    .gnb-trigger.current { color: var(--accent); background: var(--accent-soft); }
+    .gnb-caret { font-size: 9px; opacity: 0.7; transition: transform 0.2s; }
+    .gnb-item.open .gnb-caret { transform: rotate(180deg); }
+    .gnb-dropdown {
+      position: absolute; top: calc(100% + 6px); left: 0; min-width: 215px;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 6px;
+      box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18); opacity: 0; visibility: hidden;
+      transform: translateY(-6px); transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s; z-index: 300;
+    }
+    .gnb-dropdown::before { content: ""; position: absolute; top: -10px; left: 0; right: 0; height: 10px; }
+    @media (hover: hover) and (pointer: fine) {
+      .gnb-item:hover > .gnb-dropdown { opacity: 1; visibility: visible; transform: translateY(0); }
+      .gnb-item:hover .gnb-caret { transform: rotate(180deg); }
+    }
+    .gnb-item.open > .gnb-dropdown { opacity: 1; visibility: visible; transform: translateY(0); }
+    .gnb-sublink {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 11px;
+      border-radius: 10px; text-decoration: none; color: var(--text); font-size: 13.5px; font-weight: 600;
+    }
+    .gnb-sublink:hover { background: var(--surface-2); }
+    .gnb-sublink.active-course { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+    .gnb-sublink.disabled { color: var(--text-muted); opacity: 0.7; cursor: pointer; }
+    .gnb-subdesc { display: block; font-size: 11px; font-weight: 500; color: var(--text-muted); }
+    .gnb-pill { font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: var(--surface-2); color: var(--text-muted); flex-shrink: 0; }
+    .gnb-pill.live { background: var(--accent-soft); color: var(--accent); }
+    .topbar-sep { display: none; width: 1px; height: 18px; background: var(--border); margin: 0 6px; }
+    .topbar-title { display: none; font-size: 13.5px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+    .icon-btn {
+      appearance: none; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      min-width: 34px; height: 34px; padding: 0 7px; border-radius: 9px; font-size: 13px; font-weight: 600;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .icon-btn:active { transform: scale(0.95); }
+    .icon-btn:hover { background: var(--surface-2); }
+    .toast {
+      position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(20px);
+      background: #0f172a; color: #f8fafc; padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.28); opacity: 0; pointer-events: none; transition: opacity 0.2s, transform 0.2s; z-index: 500; white-space: nowrap;
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    @media (max-width: 540px) {
+      .gnb-home-label { display: none; }
+      .gnb-emoji { display: none; }
+      .menu-label { display: none; }
+    }
+    @media (min-width: 780px) {
+      .topbar-sep { display: inline-block; }
+      .topbar-title { display: block; }
+    }
+
+    .progress-bar {
+      position: fixed; top: var(--header-h); left: 0; height: 3px; width: 0%;
+      background: linear-gradient(90deg, #7c3aed, #ec4899); z-index: 101; transition: width 0.08s linear;
+    }
+
+    .drawer-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.5); z-index: 190;
+      opacity: 0; pointer-events: none; transition: opacity 0.2s;
+    }
+    .drawer-backdrop.open { opacity: 1; pointer-events: auto; }
+
+    .sidebar {
+      position: fixed; top: 0; left: 0; bottom: 0; width: min(86vw, var(--sidebar-w));
+      background: var(--surface); border-right: 1px solid var(--border); z-index: 200;
+      display: flex; flex-direction: column; transform: translateX(-100%);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); padding-bottom: env(safe-area-inset-bottom);
+    }
+    .sidebar.open { transform: translateX(0); }
+    .sidebar-header { padding: 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .brand { font-weight: 800; font-size: 16px; color: var(--accent); }
+    .progress-summary { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .sidebar-footer { padding: 10px 10px; border-top: 1px solid var(--border); display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .course-nav-btn {
+      display: flex; flex-direction: column; gap: 1px; padding: 8px 9px; border-radius: 10px;
+      background: rgba(79, 70, 229, 0.10); border: 1px solid rgba(79, 70, 229, 0.32); color: #4f46e5;
+      text-decoration: none; font-size: 12px; font-weight: 700; cursor: pointer; text-align: left;
+    }
+    [data-theme="dark"] .course-nav-btn { color: #818cf8; }
+    .course-nav-btn.next { text-align: right; background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.35); color: #059669; }
+    [data-theme="dark"] .course-nav-btn.next { color: #34d399; }
+    .course-nav-btn .cn-dir { font-size: 10px; font-weight: 600; opacity: 0.8; }
+    .course-nav-btn .cn-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .search-box { padding: 10px 12px; border-bottom: 1px solid var(--border); }
+    .search-input {
+      width: 100%; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--surface-2); color: var(--text); font-size: 14px; outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .search-results { margin-top: 8px; max-height: 220px; overflow-y: auto; display: none; }
+    .search-results.has-results { display: block; }
+    .search-hit {
+      display: block; width: 100%; text-align: left; padding: 8px 10px; margin-bottom: 4px;
+      border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font-size: 13px; cursor: pointer;
+    }
+    .search-hit small { display: block; color: var(--text-muted); margin-top: 2px; }
+
+    .toc-list { flex: 1; overflow-y: auto; padding: 10px; -webkit-overflow-scrolling: touch; }
+    .toc-item {
+      width: 100%; display: flex; align-items: center; gap: 10px; padding: 11px 10px; margin-bottom: 4px;
+      border: 1px solid transparent; border-radius: 12px; background: transparent; color: var(--text);
+      text-align: left; font-size: 14px; cursor: pointer;
+    }
+    .toc-item:hover { background: var(--surface-2); }
+    .toc-item.active { background: var(--accent-soft); border-color: var(--accent-border); font-weight: 700; color: var(--accent); }
+    .toc-badge {
+      flex-shrink: 0; font-size: 11px; font-weight: 700; padding: 3px 7px; border-radius: 999px;
+      background: var(--surface-2); color: var(--text-muted); min-width: 38px; text-align: center;
+    }
+    .toc-item.active .toc-badge { background: var(--accent); color: #fff; }
+    .toc-text { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .toc-check { font-size: 13px; color: var(--accent); }
+
+    .main { padding: calc(var(--header-h) + 16px) 14px calc(48px + env(safe-area-inset-bottom)); max-width: 820px; margin: 0 auto; }
+    .chapter { display: none; }
+    .chapter.active { display: block; animation: fadeIn 0.2s ease; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+    .section-pills { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 12px; margin-bottom: 8px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+    .section-pills::-webkit-scrollbar { display: none; }
+    .pill {
+      flex-shrink: 0; font-size: 12.5px; font-weight: 600; padding: 6px 12px; border-radius: 999px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); text-decoration: none; white-space: nowrap;
+    }
+    .pill-deep { background: var(--deep-soft); border-color: var(--deep-border); color: var(--deep); }
+
+    .prose { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 22px 18px; box-shadow: var(--shadow); }
+    .prose h1 { font-size: 1.55em; line-height: 1.3; margin: 0 0 16px; letter-spacing: -0.02em; }
+    .prose h2 { font-size: 1.25em; line-height: 1.35; margin: 32px 0 14px; padding-bottom: 8px; border-bottom: 2px solid var(--border); scroll-margin-top: calc(var(--header-h) + 16px); }
+    .prose h2.deep-dive-heading { background: var(--deep-soft); border: 1px solid var(--deep-border); border-left: 5px solid var(--deep); color: var(--deep); padding: 12px 14px; border-radius: 12px; margin-top: 38px; }
+    .prose h3 { font-size: 1.07em; margin: 22px 0 10px; }
+    .prose h4 { font-size: 0.98em; margin: 16px 0 8px; color: var(--text-muted); }
+    .prose p { margin: 0 0 14px; }
+    .prose ul, .prose ol { margin: 0 0 16px; padding-left: 22px; }
+    .prose li { margin-bottom: 6px; }
+    .prose hr { border: 0; border-top: 1px solid var(--border); margin: 26px 0; }
+    .prose a { color: var(--accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+    .prose code {
+      font-family: "SF Mono", Menlo, Monaco, Consolas, monospace; font-size: 0.86em;
+      background: var(--inline-code-bg); color: var(--inline-code-text); padding: 2px 6px; border-radius: 6px; word-break: break-word;
+    }
+
+    .callout { margin: 16px 0; padding: 14px 16px; border-radius: 12px; background: var(--accent-soft); border: 1px solid var(--accent-border); border-left: 4px solid var(--accent); font-size: 0.95em; }
+    .callout-warn { background: var(--warn-bg); border-color: var(--warn-border); border-left-color: #ef4444; }
+
+    .code-block { margin: 16px 0; border-radius: 12px; overflow: hidden; background: var(--code-bg); border: 1px solid rgba(148, 163, 184, 0.2); }
+    .code-header { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; background: var(--code-header); color: #94a3b8; font-size: 12px; font-weight: 600; }
+    .copy-btn { appearance: none; border: 1px solid rgba(148, 163, 184, 0.3); background: transparent; color: #cbd5e1; font-size: 11.5px; padding: 3px 9px; border-radius: 6px; cursor: pointer; }
+    .copy-btn.copied { border-color: #34d399; color: #34d399; }
+    .code-block pre { margin: 0; padding: 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; line-height: 1.55; font-size: 13.5px; }
+    .code-block pre code { background: transparent; color: var(--code-text); padding: 0; font-size: inherit; word-break: normal; white-space: pre; }
+    .tok-keyword { color: #c084fc; font-weight: 600; }
+    .tok-annotation { color: #fbbf24; }
+    .tok-string { color: #86efac; }
+    .tok-comment { color: #64748b; font-style: italic; }
+    .tok-number { color: #38bdf8; }
+
+    .table-wrap { margin: 16px 0; overflow-x: auto; -webkit-overflow-scrolling: touch; border: 1px solid var(--border); border-radius: 12px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9em; min-width: 480px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+    th { background: var(--surface-2); font-weight: 700; white-space: nowrap; }
+    tr:last-child td { border-bottom: 0; }
+
+    .mermaid-card { margin: 18px 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface-2); overflow: hidden; }
+    .mermaid-label { font-size: 12px; font-weight: 700; color: var(--text-muted); padding: 8px 14px; border-bottom: 1px solid var(--border); background: var(--surface); }
+    .mermaid-scroll { padding: 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; text-align: center; }
+    .mermaid { display: inline-block; min-width: 280px; font-size: 13px; white-space: pre-wrap; color: var(--text-muted); }
+    .mermaid svg { max-width: none !important; height: auto; }
+
+    details.quiz-answer { margin: 14px 0; border: 1px solid var(--accent-border); background: var(--accent-soft); border-radius: 12px; padding: 12px 14px; }
+    details.quiz-answer summary { cursor: pointer; font-weight: 700; color: var(--accent); list-style: none; display: flex; align-items: center; gap: 6px; }
+    details.quiz-answer summary::before { content: "▶"; font-size: 11px; transition: transform 0.2s; }
+    details.quiz-answer[open] summary::before { transform: rotate(90deg); }
+    details.quiz-answer summary::-webkit-details-marker { display: none; }
+    details.quiz-answer[open] summary { margin-bottom: 10px; }
+
+    .complete-bar { margin: 18px 0 12px; text-align: center; }
+    .done-btn {
+      appearance: none; width: 100%; padding: 13px 18px; border-radius: 14px;
+      border: 1.5px solid var(--border); background: var(--surface); color: var(--text); font-size: 15px; font-weight: 700; cursor: pointer;
+    }
+    .done-btn.completed { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    .chapter-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+    .nav-btn {
+      appearance: none; border: 1px solid var(--border); background: var(--surface); color: var(--text);
+      border-radius: 14px; padding: 13px 14px; text-align: left; cursor: pointer; display: flex; flex-direction: column; gap: 3px;
+      box-shadow: var(--shadow); text-decoration: none;
+    }
+    .nav-btn.next { text-align: right; }
+    .nav-dir { font-size: 12px; color: var(--accent); font-weight: 700; }
+    .nav-title { font-size: 13.5px; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    .fab-top {
+      position: fixed; right: 16px; bottom: calc(18px + env(safe-area-inset-bottom));
+      width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); box-shadow: 0 6px 18px rgba(0,0,0,0.15);
+      font-size: 18px; cursor: pointer; opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 90;
+    }
+    .fab-top.show { opacity: 1; pointer-events: auto; }
+
+    @media (min-width: 1040px) {
+      .drawer-backdrop { display: none; }
+      .sidebar { transform: translateX(0); top: var(--header-h); z-index: 150; }
+      .menu-toggle { display: none; }
+      .topbar { left: 0; }
+      .progress-bar { left: var(--sidebar-w); }
+      .main { margin-left: var(--sidebar-w); max-width: none; padding: calc(var(--header-h) + 28px) 40px 64px; }
+      .chapter { max-width: 820px; margin: 0 auto; }
+      .prose { padding: 34px 36px; }
+      .close-drawer-btn { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button type="button" class="icon-btn menu-toggle" onclick="openDrawer()" aria-label="목차 열기">☰<span class="menu-label"> 목차</span></button>
+      <a class="gnb-home" href="https://juim21.github.io/" title="메인 포털로 이동">🏠<span class="gnb-home-label"> DevStudy</span></a>
+      <ul class="gnb-nav">
+        <li class="gnb-item" data-dropdown>
+          <button type="button" class="gnb-trigger current" onclick="toggleGnbMenu(this)"><span class="gnb-emoji">☕ </span>Java <span class="gnb-caret">▼</span></button>
+          <div class="gnb-dropdown">
+            <a class="gnb-sublink" href="https://juim21.github.io/java-oop-lecture/">
+              <div>기본편<span class="gnb-subdesc">클래스 · 메모리 · OOP · 다형성</span></div>
+              <span class="gnb-pill live">이동</span>
+            </a>
+            <a class="gnb-sublink" href="https://juim21.github.io/java-intermediate-lecture/">
+              <div>중급편<span class="gnb-subdesc">컬렉션 · 예외 · 제네릭 · 람다</span></div>
+              <span class="gnb-pill live">이동</span>
+            </a>
+            <a class="gnb-sublink active-course" href="https://juim21.github.io/java-advanced-lecture/">
+              <div>고급편<span class="gnb-subdesc">멀티스레드 · 동시성 · WAS · 리플렉션</span></div>
+              <span class="gnb-pill live">현재</span>
+            </a>
+          </div>
+        </li>
+        <li class="gnb-item" data-dropdown>
+          <button type="button" class="gnb-trigger" onclick="toggleGnbMenu(this)"><span class="gnb-emoji">🌱 </span>Spring <span class="gnb-caret">▼</span></button>
+          <div class="gnb-dropdown">
+            <a class="gnb-sublink" href="https://juim21.github.io/spring-core-lecture/">
+              <div>기본편<span class="gnb-subdesc">IoC/DI · 싱글톤 · 스캔 · 스코프</span></div>
+              <span class="gnb-pill live">이동</span>
+            </a>
+            <a class="gnb-sublink" href="https://juim21.github.io/spring-intermediate-lecture/">
+              <div>중급편<span class="gnb-subdesc">Spring MVC · JPA · 트랜잭션</span></div>
+              <span class="gnb-pill live">이동</span>
+            </a>
+            <a class="gnb-sublink disabled" href="#soon" onclick="showSoon('Spring 고급편'); return false;">
+              <div>고급편<span class="gnb-subdesc">AOP · 캐시 · 성능 · 동시성</span></div>
+              <span class="gnb-pill">준비 중</span>
+            </a>
+          </div>
+        </li>
+      </ul>
+      <span class="topbar-sep"></span>
+      <div class="topbar-title" id="topbarTitle">⚡ 실전 자바 고급</div>
+    </div>
+    <div class="topbar-actions">
+      <button type="button" class="icon-btn" onclick="changeFont(-1)" aria-label="글자 작게">가-</button>
+      <button type="button" class="icon-btn" onclick="changeFont(1)" aria-label="글자 크게">가+</button>
+      <button type="button" class="icon-btn" id="themeBtn" onclick="toggleTheme()" aria-label="테마 전환">🌙</button>
+    </div>
+  </header>
+  <div class="progress-bar" id="progressBar"></div>
+
+  <div class="drawer-backdrop" id="backdrop" onclick="closeDrawer()"></div>
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+      <div>
+        <div class="brand">⚡ 실전 자바 고급</div>
+        <div class="progress-summary" id="progressSummary">학습 완료: 0 / 13</div>
+      </div>
+      <button type="button" class="icon-btn close-drawer-btn" onclick="closeDrawer()" aria-label="닫기">✕</button>
+    </div>
+    <div class="search-box">
+      <input type="search" class="search-input" id="searchInput" placeholder="키워드 검색 (예: volatile, CAS, 소켓)" oninput="runSearch(this.value)" />
+      <div class="search-results" id="searchResults"></div>
+    </div>
+    <nav class="toc-list">
+      <button type="button" class="toc-item active" data-toc="intro" onclick="goChapter('intro'); closeDrawer();"><span class="toc-badge">🏠</span><span class="toc-text">강의 소개 &amp; 로드맵</span><span class="toc-check" data-check="intro"></span></button><button type="button" class="toc-item" data-toc="ch01" onclick="goChapter('ch01'); closeDrawer();"><span class="toc-badge">1강</span><span class="toc-text">프로세스와 스레드</span><span class="toc-check" data-check="ch01"></span></button><button type="button" class="toc-item" data-toc="ch02" onclick="goChapter('ch02'); closeDrawer();"><span class="toc-badge">2강</span><span class="toc-text">volatile과 메모리 가시성</span><span class="toc-check" data-check="ch02"></span></button><button type="button" class="toc-item" data-toc="ch03" onclick="goChapter('ch03'); closeDrawer();"><span class="toc-badge">3강</span><span class="toc-text">synchronized와 임계 영역</span><span class="toc-check" data-check="ch03"></span></button><button type="button" class="toc-item" data-toc="ch04" onclick="goChapter('ch04'); closeDrawer();"><span class="toc-badge">4강</span><span class="toc-text">ReentrantLock &amp; BlockingQueue</span><span class="toc-check" data-check="ch04"></span></button><button type="button" class="toc-item" data-toc="ch05" onclick="goChapter('ch05'); closeDrawer();"><span class="toc-badge">5강</span><span class="toc-text">CAS와 AtomicInteger</span><span class="toc-check" data-check="ch05"></span></button><button type="button" class="toc-item" data-toc="ch06" onclick="goChapter('ch06'); closeDrawer();"><span class="toc-badge">6강</span><span class="toc-text">동시성 컬렉션</span><span class="toc-check" data-check="ch06"></span></button><button type="button" class="toc-item" data-toc="ch07" onclick="goChapter('ch07'); closeDrawer();"><span class="toc-badge">7강</span><span class="toc-text">스레드 풀 · Future · 가상 스레드</span><span class="toc-check" data-check="ch07"></span></button><button type="button" class="toc-item" data-toc="ch08" onclick="goChapter('ch08'); closeDrawer();"><span class="toc-badge">8강</span><span class="toc-text">문자 인코딩과 I/O 최적화</span><span class="toc-check" data-check="ch08"></span></button><button type="button" class="toc-item" data-toc="ch09" onclick="goChapter('ch09'); closeDrawer();"><span class="toc-badge">9강</span><span class="toc-text">TCP/IP 네트워크와 소켓</span><span class="toc-check" data-check="ch09"></span></button><button type="button" class="toc-item" data-toc="ch10" onclick="goChapter('ch10'); closeDrawer();"><span class="toc-badge">10강</span><span class="toc-text">미니 HTTP 웹 서버 (WAS)</span><span class="toc-check" data-check="ch10"></span></button><button type="button" class="toc-item" data-toc="ch11" onclick="goChapter('ch11'); closeDrawer();"><span class="toc-badge">11강</span><span class="toc-text">리플렉션과 커스텀 애노테이션</span><span class="toc-check" data-check="ch11"></span></button><button type="button" class="toc-item" data-toc="ch12" onclick="goChapter('ch12'); closeDrawer();"><span class="toc-badge">부록</span><span class="toc-text">동시성 종합 실습 &amp; 면접 Q&amp;A 15선</span><span class="toc-check" data-check="ch12"></span></button>
+    </nav>
+    <div class="sidebar-footer">
+      <a class="course-nav-btn prev" href="https://juim21.github.io/java-intermediate-lecture/">
+        <span class="cn-dir">← 이전 코스</span>
+        <span class="cn-name">☕ Java 중급</span>
+      </a>
+      <a class="course-nav-btn next" href="https://juim21.github.io/spring-core-lecture/">
+        <span class="cn-dir">다음 코스 →</span>
+        <span class="cn-name">🌱 Spring 기본</span>
+      </a>
+    </div>
+  </aside>
+
+  <main class="main">
+    <article id="sec-intro" class="chapter active" data-chapter="intro" data-short="자바 고급 소개"><div class="section-pills"><a href="#intro-h0" class="pill" onclick="scrollToId('intro-h0'); return false;">🎯 이 강의를 끝내면 보이는 세상</a><a href="#intro-h1" class="pill" onclick="scrollToId('intro-h1'); return false;">🗺️ 전체 커리큘럼 &amp; 학습 로드맵</a><a href="#intro-h2" class="pill" onclick="scrollToId('intro-h2'); return false;">🛠️ 실습 환경</a></div><div class="prose"><h1>⚡ 실전 자바 고급편 (멀티스레드 · 동시성 · I/O · 네트워크 · 리플렉션)</h1>
+<blockquote class="callout">인프런 백엔드 로드맵의 <strong>「실전 자바 - 고급 1편 &amp; 2편」</strong> 핵심 내용을 모두 담아, 어렵게 느껴지는 <strong>멀티스레드·동시성·네트워크 소켓·미니 웹 서버(WAS)·리플렉션</strong>을 쉬운 비유와 <strong>생략 없는 100% 실행 가능 Java 21 코드</strong>로 정복하는 고급 강의 노트입니다.</blockquote>
+<hr/>
+<h2 id="intro-h0">🎯 이 강의를 끝내면 보이는 세상</h2>
+<ol><li><strong>멀티스레드와 동시성</strong>: 톰캣이 요청을 동시에 처리하는 원리, <code>volatile</code> · <code>synchronized</code> · <code>ReentrantLock</code> · <code>AtomicInteger(CAS)</code> · <code>ConcurrentHashMap</code> · 스레드 풀 · Java 21 가상 스레드까지 완벽히 이해합니다.</li><li><strong>I/O · 네트워크 · 미니 WAS</strong>: 파일 버퍼 최적화, TCP 소켓 통신을 거쳐 <strong>직접 브라우저로 접속되는 미니 웹 서버(WAS)</strong>를 40줄로 구현해 봅니다.</li><li><strong>리플렉션 &amp; 애노테이션</strong>: 스프링의 <code>@Autowired</code>, <code>@GetMapping</code>, <code>@ComponentScan</code>이 내부적으로 어떻게 마법을 부리는지 코드로 직접 확인합니다!</li></ol>
+<hr/>
+<h2 id="intro-h1">🗺️ 전체 커리큘럼 &amp; 학습 로드맵</h2>
+<div class="mermaid-card"><div class="mermaid-label">📊 다이어그램 (좌우 스크롤 가능)</div><div class="mermaid-scroll"><div class="mermaid" data-source="flowchart TD
+    A1[&quot;1강. 프로세스와 스레드&lt;br/&gt;(Thread · Runnable · join · interrupt)&quot;] --&gt; A2[&quot;2강. volatile과 메모리 가시성&lt;br/&gt;(CPU 캐시 vs RAM · JMM)&quot;]
+    A2 --&gt; A3[&quot;3강. synchronized와 임계 영역&lt;br/&gt;(동시성 장애 재현 &amp; 해결)&quot;]
+    A3 --&gt; A4[&quot;4강. ReentrantLock &amp; BlockingQueue&lt;br/&gt;(생산자-소비자 문제)&quot;]
+    A4 --&gt; A5[&quot;5강. CAS와 AtomicInteger&lt;br/&gt;(락 없는 원자적 연산)&quot;]
+    A5 --&gt; A6[&quot;6강. 동시성 컬렉션&lt;br/&gt;(ConcurrentHashMap 원리)&quot;]
+    A6 --&gt; A7[&quot;7강. 스레드 풀 · Future · 가상 스레드&lt;br/&gt;(ExecutorService · Java 21)&quot;]
+    A7 --&gt; A8[&quot;8강. 문자 인코딩과 I/O 최적화&lt;br/&gt;(UTF-8 · BufferedStream · Files)&quot;]
+    A8 --&gt; A9[&quot;9강. TCP/IP 네트워크와 소켓&lt;br/&gt;(ServerSocket · Socket 통신)&quot;]
+    A9 --&gt; A10[&quot;10강. 미니 HTTP 웹 서버(WAS) 구현&lt;br/&gt;(톰캣의 정체 파악!)&quot;]
+    A10 --&gt; A11[&quot;11강. 리플렉션과 커스텀 애노테이션&lt;br/&gt;(스프링 마법의 원리!)&quot;]
+    A11 --&gt; A12[&quot;부록. 동시성 종합 실습 &amp; 고급 면접 Q&amp;A&quot;]">flowchart TD
+    A1[&quot;1강. 프로세스와 스레드&lt;br/&gt;(Thread · Runnable · join · interrupt)&quot;] --&gt; A2[&quot;2강. volatile과 메모리 가시성&lt;br/&gt;(CPU 캐시 vs RAM · JMM)&quot;]
+    A2 --&gt; A3[&quot;3강. synchronized와 임계 영역&lt;br/&gt;(동시성 장애 재현 &amp; 해결)&quot;]
+    A3 --&gt; A4[&quot;4강. ReentrantLock &amp; BlockingQueue&lt;br/&gt;(생산자-소비자 문제)&quot;]
+    A4 --&gt; A5[&quot;5강. CAS와 AtomicInteger&lt;br/&gt;(락 없는 원자적 연산)&quot;]
+    A5 --&gt; A6[&quot;6강. 동시성 컬렉션&lt;br/&gt;(ConcurrentHashMap 원리)&quot;]
+    A6 --&gt; A7[&quot;7강. 스레드 풀 · Future · 가상 스레드&lt;br/&gt;(ExecutorService · Java 21)&quot;]
+    A7 --&gt; A8[&quot;8강. 문자 인코딩과 I/O 최적화&lt;br/&gt;(UTF-8 · BufferedStream · Files)&quot;]
+    A8 --&gt; A9[&quot;9강. TCP/IP 네트워크와 소켓&lt;br/&gt;(ServerSocket · Socket 통신)&quot;]
+    A9 --&gt; A10[&quot;10강. 미니 HTTP 웹 서버(WAS) 구현&lt;br/&gt;(톰캣의 정체 파악!)&quot;]
+    A10 --&gt; A11[&quot;11강. 리플렉션과 커스텀 애노테이션&lt;br/&gt;(스프링 마법의 원리!)&quot;]
+    A11 --&gt; A12[&quot;부록. 동시성 종합 실습 &amp; 고급 면접 Q&amp;A&quot;]</div></div></div>
+<div class="table-wrap"><table><thead><tr><th>챕터</th><th>제목</th><th>핵심 키워드</th><th>🔥 심화 (Deep Dive) 키워드</th></tr></thead><tbody><tr><td><strong>1강</strong></td><td><a href="#ch01" class="chapter-link" data-chapter="ch01">프로세스와 스레드</a></td><td><code>Runnable</code>, <code>start()</code> vs <code>run()</code>, <code>join()</code>, <code>interrupt()</code></td><td>컨텍스트 스위칭 비용, 스레드 6가지 상태</td></tr><tr><td><strong>2강</strong></td><td><a href="#ch02" class="chapter-link" data-chapter="ch02"><code>volatile</code>과 메모리 가시성</a></td><td>CPU 캐시 vs 메인 메모리, <code>volatile</code></td><td>JMM <code>happens-before</code>, <code>volatile</code>이 원자성을 못 지키는 이유</td></tr><tr><td><strong>3강</strong></td><td><a href="#ch03" class="chapter-link" data-chapter="ch03"><code>synchronized</code>와 임계 영역</a></td><td>동시 출금 Race Condition, 모니터 락</td><td>락 범위 최소화, 데드락(Deadlock) 예방</td></tr><tr><td><strong>4강</strong></td><td><a href="#ch04" class="chapter-link" data-chapter="ch04"><code>ReentrantLock</code> &amp; <code>BlockingQueue</code></a></td><td><code>tryLock()</code>, 생산자-소비자, <code>ArrayBlockingQueue</code></td><td><code>wait/notify</code>의 한계 → <code>Condition</code> &amp; <code>BlockingQueue</code></td></tr><tr><td><strong>5강</strong></td><td><a href="#ch05" class="chapter-link" data-chapter="ch05">CAS와 <code>AtomicInteger</code></a></td><td>Compare-And-Swap, 락 프리, <code>AtomicInteger</code></td><td>CAS 스핀 락 동작 원리, Lock vs CAS 선택 기준</td></tr><tr><td><strong>6강</strong></td><td><a href="#ch06" class="chapter-link" data-chapter="ch06">동시성 컬렉션</a></td><td><code>ConcurrentHashMap</code>, <code>CopyOnWriteArrayList</code></td><td>버킷 분할 락, <code>synchronizedMap</code>과 성능 차이</td></tr><tr><td><strong>7강</strong></td><td><a href="#ch07" class="chapter-link" data-chapter="ch07">스레드 풀 · <code>Future</code> · 가상 스레드</a></td><td><code>ExecutorService</code>, <code>Callable</code>/<code>Future</code>, <code>CompletableFuture</code></td><td><strong>Java 21 Virtual Threads</strong> 원리와 주의점</td></tr><tr><td><strong>8강</strong></td><td><a href="#ch08" class="chapter-link" data-chapter="ch08">문자 인코딩과 I/O 최적화</a></td><td>UTF-8, <code>BufferedInputStream</code>, <code>Files</code> 유틸</td><td>시스템 콜 비용과 1바이트 읽기 vs 버퍼 읽기 100배 차이</td></tr><tr><td><strong>9강</strong></td><td><a href="#ch09" class="chapter-link" data-chapter="ch09">TCP/IP와 자바 소켓 프로그래밍</a></td><td>IP/Port, TCP 3-Way Handshake, <code>ServerSocket</code></td><td>소켓 <code>try-with-resources</code>와 <code>setSoTimeout</code> 필수 이유</td></tr><tr><td><strong>10강</strong></td><td><a href="#ch10" class="chapter-link" data-chapter="ch10">미니 HTTP 웹 서버(WAS) 만들기</a></td><td>HTTP 요청 파싱, 멀티스레드 미니 WAS</td><td>미니 WAS → 톰캣 → 스프링 <code>DispatcherServlet</code> 진화</td></tr><tr><td><strong>11강</strong></td><td><a href="#ch11" class="chapter-link" data-chapter="ch11">리플렉션과 커스텀 애노테이션</a></td><td><code>Class&lt;?&gt;</code>, <code>getDeclaredMethods()</code>, <code>@Retention</code></td><td>리플렉션 성능/보안 주의, 스프링 DI·MVC 내부 원리</td></tr><tr><td><strong>부록</strong></td><td><a href="#ch12" class="chapter-link" data-chapter="ch12">종합 실습 &amp; 고급 면접 Q&amp;A</a></td><td>동시성 선착순 재고 차감 3종 대결</td><td>자바 고급(동시성·I/O·네트워크·리플렉션) 면접 15선</td></tr></tbody></table></div>
+<hr/>
+<h2 id="intro-h2">🛠️ 실습 환경</h2>
+<ul><li><strong>Java 21 (LTS)</strong> 필수! (7강 <strong>가상 스레드 Virtual Threads</strong>가 Java 21 정식 기능입니다!)</li><li>기존 프로젝트에 <strong><code>adv01</code> ~ <code>adv11</code></strong> 패키지를 만들거나 새 순수 Java 21 프로젝트(<code>java-adv-study</code>)를 만들어 <code>main()</code>으로 바로 실행하세요!</li></ul></div><div class="complete-bar"><button type="button" class="done-btn" data-done-btn="intro" onclick="toggleDone('intro')">✓ 이 챕터 학습 완료 표시</button></div><div class="chapter-nav"><div></div><button type="button" class="nav-btn next" onclick="goChapter('ch01')"><span class="nav-dir">다음 강의 →</span><span class="nav-title">1강 프로세스와 스레드</span></button></div></article><article id="sec-ch01" class="chapter" data-chapter="ch01" data-short="1강. 프로세스와 스레드"><div class="section-pills"><a href="#ch01-h0" class="pill" onclick="scrollToId('ch01-h0'); return false;">프로세스(Process) vs 스레드(Thread)</a><a href="#ch01-h1" class="pill" onclick="scrollToId('ch01-h1'); return false;">스레드 생성 정석: `Runnable` + `start()` (⚠️ `run()` 직접 호출 금지!)</a><a href="#ch01-h2" class="pill" onclick="scrollToId('ch01-h2'); return false;">🧪 직접 따라 치는 실습: 두 스레드로 1~100 합계 나눠 계산하고 `join()`으로 합치기</a><a href="#ch01-h3" class="pill pill-deep" onclick="scrollToId('ch01-h3'); return false;">🔥 3. 심화 (Deep Dive): 컨텍스트 스위칭 비용 &amp; 스레드 6가지 상태</a><a href="#ch01-h4" class="pill" onclick="scrollToId('ch01-h4'); return false;">✅ 4. 핵심 요약 &amp; 퀴즈</a></div><div class="prose"><h1>1강. 프로세스와 스레드 생성 · 생명주기</h1>
+<blockquote class="callout"><strong>한 줄 요약</strong>: <strong>프로세스</strong>는 실행 중인 프로그램(카페 가게 1개), <strong>스레드</strong>는 그 안에서 실제로 코드를 실행하는 일꾼(직원 여러 명)입니다! 스레드를 만들고 제어하는 핵심 메서드(<code>start</code>, <code>join</code>, <code>interrupt</code>)를 익힙니다.</blockquote>
+<hr/>
+<h2 id="ch01-h0">1. 프로세스(Process) vs 스레드(Thread)</h2>
+<h3>☕ 일상 비유: 카페 가게와 직원들</h3>
+<ul><li><strong>프로세스</strong>: 독립된 카페 건물 1채 (운영체제로부터 메모리 공간을 따로 받음 — 서로 침범 불가)</li><li><strong>스레드</strong>: 그 카페 안에서 일하는 직원 여러 명!<ul><li><strong>공유하는 공간</strong>: 주방(힙 영역)과 레시피 벽(메서드 영역)을 같이 씀 → 그래서 2~3강의 동시성 문제가 생김!</li><li><strong>따로 쓰는 공간</strong>: 각 직원의 개인 작업대(<strong>스택 영역</strong>)는 스레드마다 독립적으로 가짐!</li></ul></li></ul>
+<hr/>
+<h2 id="ch01-h1">2. 스레드 생성 정석: <code>Runnable</code> + <code>start()</code> (⚠️ <code>run()</code> 직접 호출 금지!)</h2>
+<ul><li><code>Thread</code>를 직접 상속(<code>extends Thread</code>)하기보다 <strong><code>Runnable</code> 인터페이스를 구현(또는 람다)</strong>해 <code>new Thread(runnable)</code>에 넘기는 것이 정석입니다! (자바는 단일 상속만 가능하므로!)</li><li><strong>⚠️ 절대 주의</strong>: <code>thread.run()</code>을 직접 부르면 새 스레드가 안 생기고 그냥 <code>main</code> 스레드가 실행해 버립니다! 반드시 <strong><code>thread.start()</code></strong>를 호출해야 새 스레드 스택이 만들어집니다!</li></ul>
+<h3>스레드 제어 핵심 메서드 3개</h3>
+<ol><li><code>Thread.sleep(1000)</code>: 현재 스레드를 1초 동안 재움 (<code>TIMED_WAITING</code>).</li><li><code>t.join()</code>: <code>main</code> 스레드가 <strong>작업 스레드 <code>t</code>가 끝날 때까지 기다림!</strong> (<code>join()</code> 없으면 계산 끝나기도 전에 <code>main</code>이 먼저 종료!)</li><li><code>t.interrupt()</code>: 자고(<code>sleep</code>) 있는 스레드를 <strong>즉시 깨워서 작업 중단 신호</strong>를 보냄!</li></ol>
+<hr/>
+<h2 id="ch01-h2">🧪 직접 따라 치는 실습: 두 스레드로 1~100 합계 나눠 계산하고 <code>join()</code>으로 합치기</h2>
+<blockquote class="callout">📁 파일 위치: <code>adv01/ThreadBasicMain.java</code></blockquote>
+<div class="code-block"><div class="code-header"><span class="code-lang">Java</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code><span class="tok-keyword">package</span> adv01;
+
+<span class="tok-keyword">public</span> <span class="tok-keyword">class</span> ThreadBasicMain {
+
+    <span class="tok-keyword">static</span> <span class="tok-keyword">class</span> SumTask <span class="tok-keyword">implements</span> Runnable {
+        <span class="tok-keyword">private</span> <span class="tok-keyword">final</span> <span class="tok-keyword">int</span> start;
+        <span class="tok-keyword">private</span> <span class="tok-keyword">final</span> <span class="tok-keyword">int</span> end;
+        <span class="tok-keyword">private</span> <span class="tok-keyword">int</span> result = <span class="tok-number">0</span>;
+
+        <span class="tok-keyword">public</span> SumTask(<span class="tok-keyword">int</span> start, <span class="tok-keyword">int</span> end) {
+            <span class="tok-keyword">this</span>.start = start;
+            <span class="tok-keyword">this</span>.end = end;
+        }
+
+        <span class="tok-annotation">@Override</span>
+        <span class="tok-keyword">public</span> <span class="tok-keyword">void</span> run() {
+            String name = Thread.currentThread().getName();
+            System.out.println(&quot;[&quot; + name + &quot;] 계산 시작: &quot; + start + &quot; ~ &quot; + end);
+            <span class="tok-keyword">int</span> sum = <span class="tok-number">0</span>;
+            <span class="tok-keyword">for</span> (<span class="tok-keyword">int</span> i = start; i &lt;= end; i++) {
+                sum += i;
+            }
+            <span class="tok-keyword">this</span>.result = sum;
+            System.out.println(&quot;[&quot; + name + &quot;] 계산 완료: &quot; + result);
+        }
+
+        <span class="tok-keyword">public</span> <span class="tok-keyword">int</span> getResult() {
+            <span class="tok-keyword">return</span> result;
+        }
+    }
+
+    <span class="tok-keyword">public</span> <span class="tok-keyword">static</span> <span class="tok-keyword">void</span> main(String[] args) <span class="tok-keyword">throws</span> InterruptedException {
+        SumTask task1 = <span class="tok-keyword">new</span> SumTask(<span class="tok-number">1</span>, <span class="tok-number">50</span>);
+        SumTask task2 = <span class="tok-keyword">new</span> SumTask(<span class="tok-number">51</span>, <span class="tok-number">100</span>);
+
+        Thread t1 = <span class="tok-keyword">new</span> Thread(task1, &quot;worker-<span class="tok-number">1</span>&quot;);
+        Thread t2 = <span class="tok-keyword">new</span> Thread(task2, &quot;worker-<span class="tok-number">2</span>&quot;);
+
+        <span class="tok-comment">// ✅ 반드시 start() 호출! (run() 직접 호출 금지!)</span>
+        t1.start();
+        t2.start();
+
+        <span class="tok-comment">// ✅ 두 작업 스레드가 끝날 때까지 main 스레드 대기!</span>
+        t1.join();
+        t2.join();
+
+        <span class="tok-keyword">int</span> total = task1.getResult() + task2.getResult();
+        System.out.println(&quot;[main] 최종 합계 = &quot; + total); <span class="tok-comment">// 5050!</span>
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-header"><span class="code-lang">실행 결과</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code>[worker-1] 계산 시작: 1 ~ 50
+[worker-2] 계산 시작: 51 ~ 100
+[worker-1] 계산 완료: 1275
+[worker-2] 계산 완료: 3775
+[main] 최종 합계 = 5050</code></pre></div>
+<hr/>
+<h2 id="ch01-h3" class="deep-dive-heading">🔥 3. 심화 (Deep Dive): 컨텍스트 스위칭 비용 &amp; 스레드 6가지 상태</h2>
+<h3>3-1. 스레드는 많으면 무조건 빠를까? (컨텍스트 스위칭!)</h3>
+<ul><li>CPU 코어가 8개인데 스레드를 1,000개 만들면, OS가 0.001초마다 스레드를 번갈아 교체(<strong>Context Switching</strong>)하느라 진짜 일보다 <strong>작업대 정리·교체 시간</strong>이 더 커져 오히려 느려집니다!</li><li><strong>실무 공식</strong>:<ul><li><strong>CPU 집중 작업(암호화/영상 인코딩)</strong>: CPU 코어 수 + 1 개가 최적</li><li><strong>I/O 대기 작업(DB/외부 API 호출)</strong>: 대기 시간이 기므로 코어 수보다 훨씬 많은 스레드(또는 7강의 <strong>가상 스레드</strong>)가 유리!</li></ul></li></ul>
+<h3>3-2. 스레드 6가지 상태 (<code>Thread.State</code>)</h3>
+<p><code>NEW</code>(생성) → <code>RUNNABLE</code>(실행 중/대기) ↔ <code>TIMED_WAITING</code>(<code>sleep</code>)/<code>WAITING</code>(<code>join</code>)/<code>BLOCKED</code>(락 대기) → <code>TERMINATED</code>(종료)</p>
+<hr/>
+<h2 id="ch01-h4">✅ 4. 핵심 요약 &amp; 퀴즈</h2>
+<h3>핵심 요약</h3>
+<ol><li>프로세스는 독립된 메모리, 스레드는 <strong>힙/메서드 영역은 공유하고 스택 영역만 각자 사용</strong>한다.</li><li>스레드 실행은 반드시 <code>run()</code>이 아니라 <strong><code>start()</code></strong>를 호출한다.</li><li>다른 스레드가 끝날 때까지 결과를 기다릴 때는 <strong><code>join()</code></strong>을 사용한다.</li></ol>
+<h3>퀴즈</h3>
+<ol><li><strong>Q1</strong>: <code>t1.start()</code> 대신 <code>t1.run()</code>을 호출하면 어떤 일이 벌어지는가?</li><li><strong>Q2</strong>: 데몬 스레드(<code>t.setDaemon(true)</code>)는 일반(사용자) 스레드가 모두 종료되면 어떻게 되는가?</li></ol>
+<details class="quiz-answer">
+<summary>정답 및 해설 보기</summary>
+<ol><li>새 스레드가 생성되지 않고, 현재 코드를 실행 중인 <strong><code>main</code> 스레드가 그냥 일반 메서드처럼 <code>run()</code>을 실행</strong>합니다.</li><li>데몬 스레드는 보조 역할(예: GC, 자동 저장)이므로, <strong>모든 사용자 스레드가 끝나면 데몬 스레드 작업이 남았더라도 JVM이 즉시 종료</strong>됩니다!</li></ol>
+</details>
+<hr/></div><div class="complete-bar"><button type="button" class="done-btn" data-done-btn="ch01" onclick="toggleDone('ch01')">✓ 이 챕터 학습 완료 표시</button></div><div class="chapter-nav"><button type="button" class="nav-btn prev" onclick="goChapter('intro')"><span class="nav-dir">← 이전 강의</span><span class="nav-title">강의 소개 &amp; 로드맵</span></button><button type="button" class="nav-btn next" onclick="goChapter('ch02')"><span class="nav-dir">다음 강의 →</span><span class="nav-title">2강 volatile과 메모리 가시성</span></button></div></article><article id="sec-ch02" class="chapter" data-chapter="ch02" data-short="2강. volatile &amp; JMM"><div class="section-pills"><a href="#ch02-h0" class="pill" onclick="scrollToId('ch02-h0'); return false;">메모리 가시성(Memory Visibility) 문제가 왜 터질까?</a><a href="#ch02-h1" class="pill" onclick="scrollToId('ch02-h1'); return false;">🧪 직접 따라 치는 실습: `volatile` 없을 때 무한 대기 vs 있을 때 즉시 종료</a><a href="#ch02-h2" class="pill pill-deep" onclick="scrollToId('ch02-h2'); return false;">🔥 3. 심화 (Deep Dive): JMM `happens-before`와 `volatile`이 못 지키는 것!</a><a href="#ch02-h3" class="pill" onclick="scrollToId('ch02-h3'); return false;">✅ 4. 핵심 요약 &amp; 퀴즈</a></div><div class="prose"><h1>2강. <code>volatile</code>과 메모리 가시성 (자바 메모리 모델)</h1>
+<blockquote class="callout"><strong>한 줄 요약</strong>: 멀티스레드에서 한 스레드가 바꾼 변수 값을 다른 스레드가 <strong>영원히 못 보고 무한 루프에 빠지는 현상</strong>을 <strong>메모리 가시성 문제</strong>라고 합니다! <strong><code>volatile</code></strong> 한 단어로 CPU 캐시 대신 메인 메모리(RAM)에서 직접 최신 값을 읽고 쓰게 해결합니다.</blockquote>
+<hr/>
+<h2 id="ch02-h0">1. 메모리 가시성(Memory Visibility) 문제가 왜 터질까?</h2>
+<h3>🏫 일상 비유: 개인 메모장(CPU 캐시) vs 공용 칠판(메인 메모리 RAM)</h3>
+<p>컴퓨터 CPU 코어는 메인 메모리(RAM)까지 매번 다녀오면 느리기 때문에, 각 코어 옆에 초고속 <strong>개인 메모장(CPU 캐시 메모리)</strong>을 두고 변수 값을 복사해 둡니다!</p>
+<div class="mermaid-card"><div class="mermaid-label">📊 다이어그램 (좌우 스크롤 가능)</div><div class="mermaid-scroll"><div class="mermaid" data-source="flowchart TB
+    subgraph C1[&quot;CPU 코어 1 (main 스레드)&quot;]
+        L1[&quot;개인 메모장(캐시)&lt;br/&gt;runFlag = false (수정함!)&quot;]
+    end
+    subgraph C2[&quot;CPU 코어 2 (work 스레드)&quot;]
+        L2[&quot;개인 메모장(캐시)&lt;br/&gt;runFlag = true (옛날 값만 계속 봄! 💥)&quot;]
+    end
+    RAM[&quot;공용 칠판 (메인 메모리 RAM)&lt;br/&gt;runFlag&quot;]
+    L1 -.-&gt;|&quot;언제 반영될지 모름&quot;| RAM
+    L2 -.-&gt;|&quot;계속 자기 캐시만 읽음&quot;| RAM">flowchart TB
+    subgraph C1[&quot;CPU 코어 1 (main 스레드)&quot;]
+        L1[&quot;개인 메모장(캐시)&lt;br/&gt;runFlag = false (수정함!)&quot;]
+    end
+    subgraph C2[&quot;CPU 코어 2 (work 스레드)&quot;]
+        L2[&quot;개인 메모장(캐시)&lt;br/&gt;runFlag = true (옛날 값만 계속 봄! 💥)&quot;]
+    end
+    RAM[&quot;공용 칠판 (메인 메모리 RAM)&lt;br/&gt;runFlag&quot;]
+    L1 -.-&gt;|&quot;언제 반영될지 모름&quot;| RAM
+    L2 -.-&gt;|&quot;계속 자기 캐시만 읽음&quot;| RAM</div></div></div>
+<ul><li><code>main</code> 스레드가 <code>runFlag = false</code>로 바꿨는데 <strong>자기 메모장(캐시)에만 적고</strong> 칠판(RAM)에 바로 안 옮겼거나,</li><li><code>work</code> 스레드가 <strong>자기 메모장(캐시)에 적어둔 옛날 값 <code>true</code>만 계속 보면서</strong> <code>while (runFlag)</code> 루프를 영원히 빠져나오지 못합니다!</li></ul>
+<h3>✅ 해결책: <code>volatile</code> 키워드!</h3>
+<div class="code-block"><div class="code-header"><span class="code-lang">Java</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code><span class="tok-keyword">volatile</span> <span class="tok-keyword">boolean</span> runFlag = <span class="tok-keyword">true</span>;</code></pre></div>
+<ul><li><strong><code>volatile</code></strong>을 붙이면: <em>&quot;캐시 메모장 쓰지 말고, <strong>쓸 때도 읽을 때도 무조건 공용 칠판(메인 메모리 RAM)에 직접 접근해!</strong>&quot;</em>라고 CPU에게 강제합니다!</li></ul>
+<hr/>
+<h2 id="ch02-h1">🧪 직접 따라 치는 실습: <code>volatile</code> 없을 때 무한 대기 vs 있을 때 즉시 종료</h2>
+<blockquote class="callout">📁 파일 위치: <code>adv02/VolatileMain.java</code><br/>먼저 <code>volatile</code>을 <strong>붙인 상태</strong>로 실행해 1초 뒤 깔끔하게 끝나는 걸 본 뒤, <code>volatile</code> 단어를 <strong>잠깐 지우고</strong> 다시 실행해 보세요! (무한 루프에 빠지면 IntelliJ 빨간 네모 정지 버튼(■)으로 끄세요!)</blockquote>
+<div class="code-block"><div class="code-header"><span class="code-lang">Java</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code><span class="tok-keyword">package</span> adv02;
+
+<span class="tok-keyword">public</span> <span class="tok-keyword">class</span> VolatileMain {
+
+    <span class="tok-keyword">static</span> <span class="tok-keyword">class</span> StoppableTask <span class="tok-keyword">implements</span> Runnable {
+        <span class="tok-comment">// ✅ 실험: 여기서 volatile을 지우고 실행하면 work 스레드가 영원히 안 끝날 수 있음!</span>
+        <span class="tok-keyword">volatile</span> <span class="tok-keyword">boolean</span> runFlag = <span class="tok-keyword">true</span>;
+
+        <span class="tok-annotation">@Override</span>
+        <span class="tok-keyword">public</span> <span class="tok-keyword">void</span> run() {
+            System.out.println(&quot;[work] 작업 시작!&quot;);
+            <span class="tok-keyword">while</span> (runFlag) {
+                <span class="tok-comment">// runFlag가 false로 바뀔 때까지 바쁘게 대기</span>
+            }
+            System.out.println(&quot;[work] runFlag=<span class="tok-keyword">false</span> 감지 -&gt; 작업 정상 종료!&quot;);
+        }
+    }
+
+    <span class="tok-keyword">public</span> <span class="tok-keyword">static</span> <span class="tok-keyword">void</span> main(String[] args) <span class="tok-keyword">throws</span> InterruptedException {
+        StoppableTask task = <span class="tok-keyword">new</span> StoppableTask();
+        Thread worker = <span class="tok-keyword">new</span> Thread(task, &quot;work&quot;);
+        worker.start();
+
+        Thread.sleep(<span class="tok-number">1000</span>); <span class="tok-comment">// 1초 대기</span>
+        System.out.println(&quot;[main] runFlag를 false로 변경합니다!&quot;);
+        task.runFlag = <span class="tok-keyword">false</span>;
+        System.out.println(&quot;[main] 종료 명령 완료!&quot;);
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-header"><span class="code-lang">실행 결과</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code>[work] 작업 시작!
+[main] runFlag를 false로 변경합니다!
+[main] 종료 명령 완료!
+[work] runFlag=false 감지 -&gt; 작업 정상 종료!</code></pre></div>
+<hr/>
+<h2 id="ch02-h2" class="deep-dive-heading">🔥 3. 심화 (Deep Dive): JMM <code>happens-before</code>와 <code>volatile</code>이 못 지키는 것!</h2>
+<h3>3-1. <code>volatile</code>의 숨은 힘: 자바 메모리 모델(JMM) <code>happens-before</code></h3>
+<ul><li>스레드 A가 <code>volatile</code> 변수에 <strong>쓰기(Write) 직전에 수정한 다른 일반 변수들의 값</strong>도, 스레드 B가 그 <code>volatile</code> 변수를 <strong>읽는(Read) 순간 함께 최신 값으로 보이게</strong> 보장해 줍니다! (컴파일러/CPU의 명령어 순서 재배치도 금지!)</li></ul>
+<h3>3-2. ⚠️ 치명적 주의: <code>volatile</code>은 <code>count++</code> 동시성(원자성)은 못 지킨다!</h3>
+<ul><li><code>count++</code>는 한 줄 같지만 실제로는 <strong>① 읽기(<code>count</code>) → ② 더하기(<code>+1</code>) → ③ 쓰기(<code>count =</code>)</strong> 3단계입니다!</li><li>두 스레드가 동시에 칠판에서 <code>0</code>을 읽고 각자 <code>1</code>로 덮어쓰면, 2번 더했는데 결과가 <code>1</code>이 됩니다!</li><li><strong>공식</strong>:<ul><li><strong>단순 1개 스레드 쓰기 + 다른 스레드 읽기(종료 플래그 등)</strong> → <strong><code>volatile</code></strong>로 충분!</li><li><strong>여러 스레드가 동시에 읽고 수정(<code>count++</code>, 계좌 출금)</strong> → <strong>3강 <code>synchronized</code> / 5강 <code>AtomicInteger</code></strong> 필수!</li></ul></li></ul>
+<hr/>
+<h2 id="ch02-h3">✅ 4. 핵심 요약 &amp; 퀴즈</h2>
+<h3>핵심 요약</h3>
+<ol><li>멀티코어 환경에서는 CPU 캐시 때문에 한 스레드의 변경이 다른 스레드에 안 보이는 <strong>메모리 가시성 문제</strong>가 발생한다.</li><li><strong><code>volatile</code></strong>은 캐시를 건너뛰고 항상 <strong>메인 메모리(RAM)</strong>에서 최신 값을 읽고 쓰게 보장한다.</li><li><code>volatile</code>은 가시성만 보장할 뿐 <strong><code>count++</code> 같은 복합 연산의 원자성은 보장하지 못한다.</strong></li></ol>
+<h3>퀴즈</h3>
+<ol><li><strong>Q1 (O/X)</strong>: <code>volatile int count = 0;</code>에 10개 스레드가 동시에 <code>count++</code>를 1,000번씩 실행하면 무조건 <code>10000</code>이 된다.</li><li><strong>Q2</strong>: <code>volatile</code>을 모든 변수에 다 붙이면 좋지 않을까? 왜 꼭 필요한 공유 변수에만 붙일까?</li></ol>
+<details class="quiz-answer">
+<summary>정답 및 해설 보기</summary>
+<ol><li><strong>X</strong>: <code>count++</code>는 읽기→더하기→쓰기의 3단계 복합 연산이므로 <code>volatile</code>만으로는 동시성 유실이 발생합니다!</li><li>CPU 고속 캐시를 포기하고 매번 상대적으로 느린 <strong>메인 메모리(RAM)에 직접 접근</strong>해야 하므로 성능이 떨어지기 때문입니다.</li></ol>
+</details>
+<hr/></div><div class="complete-bar"><button type="button" class="done-btn" data-done-btn="ch02" onclick="toggleDone('ch02')">✓ 이 챕터 학습 완료 표시</button></div><div class="chapter-nav"><button type="button" class="nav-btn prev" onclick="goChapter('ch01')"><span class="nav-dir">← 이전 강의</span><span class="nav-title">1강 프로세스와 스레드</span></button><button type="button" class="nav-btn next" onclick="goChapter('ch03')"><span class="nav-dir">다음 강의 →</span><span class="nav-title">3강 synchronized와 임계 영역</span></button></div></article><article id="sec-ch03" class="chapter" data-chapter="ch03" data-short="3강. synchronized"><div class="section-pills"><a href="#ch03-h0" class="pill" onclick="scrollToId('ch03-h0'); return false;">동시성 장애(Race Condition)와 임계 영역(Critical Section)</a><a href="#ch03-h1" class="pill" onclick="scrollToId('ch03-h1'); return false;">🧪 직접 따라 치는 실습: 동시 출금 마이너스 통장 사고 재현 → `synchronized` 해결</a><a href="#ch03-h2" class="pill pill-deep" onclick="scrollToId('ch03-h2'); return false;">🔥 2. 심화 (Deep Dive): 락 범위 최소화 &amp; 데드락(Deadlock) 주의!</a><a href="#ch03-h3" class="pill" onclick="scrollToId('ch03-h3'); return false;">✅ 3. 핵심 요약 &amp; 퀴즈</a></div><div class="prose"><h1>3강. 동기화(<code>synchronized</code>)와 임계 영역</h1>
+<blockquote class="callout"><strong>한 줄 요약</strong>: 잔액 1,000원짜리 계좌에서 두 스레드가 동시에 800원씩 출금하면, 둘 다 통과해서 잔액이 <code>-600원</code>이 되는 대참사가 터집니다! <strong>한 번에 딱 한 스레드만 들어갈 수 있는 &#x27;화장실 열쇠(모니터 락)&#x27;</strong>를 걸어주는 키워드가 <strong><code>synchronized</code></strong>입니다.</blockquote>
+<hr/>
+<h2 id="ch03-h0">1. 동시성 장애(Race Condition)와 임계 영역(Critical Section)</h2>
+<h3>🚽 일상 비유: 공용 화장실 열쇠 (Monitor Lock)</h3>
+<ul><li><strong>임계 영역(Critical Section)</strong>: 여러 스레드가 동시에 들어가면 데이터가 망가지는 위험 구역 (예: <code>잔액 확인 → 출금 차감</code>).</li><li><strong>모니터 락(Monitor Lock)</strong>: 자바의 <strong>모든 객체(인스턴스)는 자기만의 보이지 않는 자물쇠(열쇠 1개)</strong>를 기본으로 갖고 태어납니다!</li><li><strong><code>synchronized</code> 메서드/블록</strong>에 들어가려면 <strong>그 객체의 열쇠를 먼저 획득</strong>해야 하고, 다른 스레드는 열쇠가 반납될 때까지 문 앞에서 <strong><code>BLOCKED</code> 상태로 줄 서서 기다립니다!</strong></li><li><em>(보너스: <code>synchronized</code>는 락 획득·반납 시 자동으로 <strong>메모리 가시성(<code>volatile</code> 효과)</strong>까지 함께 해결해 줍니다!)</em></li></ul>
+<hr/>
+<h2 id="ch03-h1">🧪 직접 따라 치는 실습: 동시 출금 마이너스 통장 사고 재현 → <code>synchronized</code> 해결</h2>
+<blockquote class="callout">📁 파일 위치: <code>adv03/BankSyncMain.java</code></blockquote>
+<div class="code-block"><div class="code-header"><span class="code-lang">Java</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code><span class="tok-keyword">package</span> adv03;
+
+<span class="tok-keyword">public</span> <span class="tok-keyword">class</span> BankSyncMain {
+
+    <span class="tok-keyword">static</span> <span class="tok-keyword">class</span> BankAccount {
+        <span class="tok-keyword">private</span> <span class="tok-keyword">int</span> balance;
+
+        <span class="tok-keyword">public</span> BankAccount(<span class="tok-keyword">int</span> initialBalance) {
+            <span class="tok-keyword">this</span>.balance = initialBalance;
+        }
+
+        <span class="tok-comment">// ✅ 실험: 여기서 synchronized를 지우고 실행해 보세요! 두 번 다 출금 성공해서 -600원 참사 발생!</span>
+        <span class="tok-keyword">public</span> <span class="tok-keyword">synchronized</span> <span class="tok-keyword">boolean</span> withdraw(<span class="tok-keyword">int</span> amount) <span class="tok-keyword">throws</span> InterruptedException {
+            String name = Thread.currentThread().getName();
+            System.out.println(&quot;[&quot; + name + &quot;] 출금 시도: &quot; + amount + &quot;원 (현재 잔액: &quot; + balance + &quot;원)&quot;);
+
+            <span class="tok-keyword">if</span> (balance &lt; amount) {
+                System.out.println(&quot;[&quot; + name + &quot;] ❌ 잔액 부족으로 거절! (잔액: &quot; + balance + &quot;원)&quot;);
+                <span class="tok-keyword">return</span> <span class="tok-keyword">false</span>;
+            }
+
+            Thread.sleep(<span class="tok-number">300</span>); <span class="tok-comment">// 실제 DB/검증 시간 시뮬레이션</span>
+            balance -= amount;
+            System.out.println(&quot;[&quot; + name + &quot;] ✅ 출금 완료! (남은 잔액: &quot; + balance + &quot;원)&quot;);
+            <span class="tok-keyword">return</span> <span class="tok-keyword">true</span>;
+        }
+
+        <span class="tok-keyword">public</span> <span class="tok-keyword">synchronized</span> <span class="tok-keyword">int</span> getBalance() {
+            <span class="tok-keyword">return</span> balance;
+        }
+    }
+
+    <span class="tok-keyword">public</span> <span class="tok-keyword">static</span> <span class="tok-keyword">void</span> main(String[] args) <span class="tok-keyword">throws</span> InterruptedException {
+        BankAccount account = <span class="tok-keyword">new</span> BankAccount(<span class="tok-number">1000</span>);
+
+        Runnable withdrawTask = () -&gt; {
+            <span class="tok-keyword">try</span> {
+                account.withdraw(<span class="tok-number">800</span>);
+            } <span class="tok-keyword">catch</span> (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        Thread t1 = <span class="tok-keyword">new</span> Thread(withdrawTask, &quot;고객-<span class="tok-number">1</span>&quot;);
+        Thread t2 = <span class="tok-keyword">new</span> Thread(withdrawTask, &quot;고객-<span class="tok-number">2</span>&quot;);
+
+        t1.start();
+        t2.start();
+        t1.join();
+        t2.join();
+
+        System.out.println(&quot;[최종 잔액] = &quot; + account.getBalance() + &quot;원&quot;);
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-header"><span class="code-lang">실행 결과</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code>[고객-1] 출금 시도: 800원 (현재 잔액: 1000원)
+[고객-1] ✅ 출금 완료! (남은 잔액: 200원)
+[고객-2] 출금 시도: 800원 (현재 잔액: 200원)
+[고객-2] ❌ 잔액 부족으로 거절! (잔액: 200원)
+[최종 잔액] = 200원</code></pre></div>
+<hr/>
+<h2 id="ch03-h2" class="deep-dive-heading">🔥 2. 심화 (Deep Dive): 락 범위 최소화 &amp; 데드락(Deadlock) 주의!</h2>
+<h3>2-1. 메서드 전체 대신 &#x27;진짜 위험한 줄&#x27;만 <code>synchronized (this)</code>로 감싸라!</h3>
+<ul><li>출금 전에 2초 걸리는 영수증 로그 출력이나 외부 API 준비 작업까지 <code>synchronized</code> 메서드 안에 통째로 넣으면, <strong>그 2초 동안 다른 모든 스레드가 줄 서서 멈춥니다!</strong></li><li><strong>성능 최적화</strong>: 꼭 보호해야 할 공유 변수 접근 구역(임계 영역)만 <strong><code>synchronized (this) { ... }</code> 코드 블록</strong>으로 최소한만 감싸는 것이 실무 정석입니다!</li></ul>
+<h3>2-2. ☠️ 데드락(Deadlock, 교착 상태)이란?</h3>
+<ul><li>스레드 A는 <strong>열쇠 1번</strong>을 쥐고 <strong>열쇠 2번</strong>을 기다리고, 스레드 B는 <strong>열쇠 2번</strong>을 쥐고 <strong>열쇠 1번</strong>을 기다리면 <strong>둘 다 영원히 멈춰 서버가 얼어붙습니다!</strong></li><li><strong>예방 공식</strong>: 여러 락을 잡아야 할 때는 모든 스레드가 <strong>항상 똑같은 순서(예: 계좌 ID가 작은 것 → 큰 것)</strong>로 락을 획득하게 통일하세요!</li></ul>
+<hr/>
+<h2 id="ch03-h3">✅ 3. 핵심 요약 &amp; 퀴즈</h2>
+<h3>핵심 요약</h3>
+<ol><li>여러 스레드가 공유 자원을 동시에 수정할 때 생기는 위험 구역을 <strong>임계 영역</strong>이라 한다.</li><li><strong><code>synchronized</code></strong>는 객체의 모니터 락을 이용해 한 번에 딱 하나의 스레드만 진입하도록 보장한다.</li><li>동시 처리 성능을 높이려면 <code>synchronized</code> <strong>임계 영역 범위를 꼭 필요한 최소 줄로만 좁혀야</strong> 한다.</li></ol>
+<h3>퀴즈</h3>
+<ol><li><strong>Q1 (O/X)</strong>: 지역 변수(메서드 안에서 선언한 <code>int temp = 0;</code>)도 여러 스레드가 공유하므로 <code>synchronized</code>로 보호해야 한다.</li><li><strong>Q2</strong>: <code>synchronized</code>로 보호된 임계 영역 안에 <code>balance</code> 변수가 있을 때, <code>volatile</code>도 추가로 붙여야 메모리 가시성이 보장될까?</li></ol>
+<details class="quiz-answer">
+<summary>정답 및 해설 보기</summary>
+<ol><li><strong>X</strong>: 지역 변수는 각 스레드만의 독립된 <strong>스택 영역</strong>에 따로 생기므로 절대 공유되지 않습니다!</li><li><strong>아니요!</strong> <code>synchronized</code> 락을 얻고 반납하는 시점에 JVM이 자동으로 메인 메모리와 동기화하므로 <code>volatile</code>을 따로 붙이지 않아도 가시성이 보장됩니다!</li></ol>
+</details>
+<hr/></div><div class="complete-bar"><button type="button" class="done-btn" data-done-btn="ch03" onclick="toggleDone('ch03')">✓ 이 챕터 학습 완료 표시</button></div><div class="chapter-nav"><button type="button" class="nav-btn prev" onclick="goChapter('ch02')"><span class="nav-dir">← 이전 강의</span><span class="nav-title">2강 volatile과 메모리 가시성</span></button><button type="button" class="nav-btn next" onclick="goChapter('ch04')"><span class="nav-dir">다음 강의 →</span><span class="nav-title">4강 ReentrantLock &amp; BlockingQueue</span></button></div></article><article id="sec-ch04" class="chapter" data-chapter="ch04" data-short="4강. Lock &amp; BlockingQueue"><div class="section-pills"><a href="#ch04-h0" class="pill" onclick="scrollToId('ch04-h0'); return false;">`synchronized`의 2가지 한계 → `ReentrantLock`으로 해결!</a><a href="#ch04-h1" class="pill" onclick="scrollToId('ch04-h1'); return false;">생산자-소비자 문제와 구원투수: `BlockingQueue`</a><a href="#ch04-h2" class="pill" onclick="scrollToId('ch04-h2'); return false;">🧪 직접 따라 치는 실습: `ArrayBlockingQueue`로 카페 주문 대기열 만들기</a><a href="#ch04-h3" class="pill pill-deep" onclick="scrollToId('ch04-h3'); return false;">🔥 3. 심화 (Deep Dive): 왜 `wait()`/`notify()` 대신 `BlockingQueue`를 쓸까?</a><a href="#ch04-h4" class="pill" onclick="scrollToId('ch04-h4'); return false;">✅ 4. 핵심 요약 &amp; 퀴즈</a></div><div class="prose"><h1>4강. <code>ReentrantLock</code>과 생산자-소비자 (<code>BlockingQueue</code>)</h1>
+<blockquote class="callout"><strong>한 줄 요약</strong>: <code>synchronized</code>는 &quot;열쇠 나올 때까지 무한정 기다려야 하는&quot; 한계가 있습니다! 타임아웃·취소가 가능한 고급 자물쇠 <strong><code>ReentrantLock</code></strong>과, 실무에서 생산자-소비자 문제를 단 몇 줄로 해결하는 <strong><code>BlockingQueue</code></strong>를 마스터합니다.</blockquote>
+<hr/>
+<h2 id="ch04-h0">1. <code>synchronized</code>의 2가지 한계 → <code>ReentrantLock</code>으로 해결!</h2>
+<div class="table-wrap"><table><thead><tr><th>비교 항목</th><th><code>synchronized</code></th><th><code>ReentrantLock</code> ⭐</th></tr></thead><tbody><tr><td><strong>대기 시간 제한</strong></td><td>❌ 열쇠 나올 때까지 <strong>무한 대기</strong> (<code>interrupt</code>도 안 먹힘!)</td><td>✅ <strong><code>tryLock(1, TimeUnit.SECONDS)</code></strong> — 1초 기다려보고 안 되면 포기 가능!</td></tr><tr><td><strong>공정성(줄 서기)</strong></td><td>❌ 운 좋은 스레드가 새치기 가능</td><td>✅ <code>new ReentrantLock(true)</code> — 먼저 온 순서대로 공정하게 획득!</td></tr><tr><td><strong>열쇠 반납</strong></td><td>블록 끝나면 자동 반납</td><td>⚠️ <strong>반드시 <code>try { ... } finally { lock.unlock(); }</code> 수동 반납!</strong></td></tr></tbody></table></div>
+<div class="code-block"><div class="code-header"><span class="code-lang">Java</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code><span class="tok-keyword">private</span> <span class="tok-keyword">final</span> Lock lock = <span class="tok-keyword">new</span> ReentrantLock();
+
+<span class="tok-keyword">public</span> <span class="tok-keyword">boolean</span> tryWithdraw(<span class="tok-keyword">int</span> amount) {
+    <span class="tok-keyword">if</span> (!lock.tryLock()) { <span class="tok-comment">// 열쇠가 사용 중이면 기다리지 않고 즉시 포기!</span>
+        System.out.println(&quot;이미 처리 중인 요청입니다. 잠시 후 다시 시도해 주세요!&quot;);
+        <span class="tok-keyword">return</span> <span class="tok-keyword">false</span>;
+    }
+    <span class="tok-keyword">try</span> {
+        <span class="tok-comment">// 임계 영역 작업</span>
+        <span class="tok-keyword">return</span> <span class="tok-keyword">true</span>;
+    } <span class="tok-keyword">finally</span> {
+        lock.unlock(); <span class="tok-comment">// ⭐ 예외가 터져도 무조건 열쇠 반납! (안 하면 영구 잠금!)</span>
+    }
+}</code></pre></div>
+<hr/>
+<h2 id="ch04-h1">2. 생산자-소비자 문제와 구원투수: <code>BlockingQueue</code></h2>
+<h3>🍣 일상 비유: 회전초밥 레일 (최대 3접시)</h3>
+<ul><li><strong>생산자(요리사 스레드)</strong>: 초밥을 만들어 레일(<code>Queue</code>)에 올림. <strong>레일이 꽉 차면(3접시) 빈 자리 날 때까지 알아서 대기!</strong></li><li><strong>소비자(손님 스레드)</strong>: 레일에서 초밥을 꺼내 먹음. <strong>레일이 비어 있으면(0접시) 새 초밥 올라올 때까지 알아서 대기!</strong></li></ul>
+<p>옛날엔 이걸 <code>wait()</code> / <code>notify()</code>로 100줄씩 어렵게 짰지만, 현대 자바에서는 <strong><code>ArrayBlockingQueue</code></strong> 하나만 쓰면 <strong>스레드 안전 + 가득 참/비어 있음 자동 대기가 단 1줄로 끝납니다!</strong></p>
+<hr/>
+<h2 id="ch04-h2">🧪 직접 따라 치는 실습: <code>ArrayBlockingQueue</code>로 카페 주문 대기열 만들기</h2>
+<blockquote class="callout">📁 파일 위치: <code>adv04/BlockingQueueMain.java</code></blockquote>
+<div class="code-block"><div class="code-header"><span class="code-lang">Java</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code><span class="tok-keyword">package</span> adv04;
+
+<span class="tok-keyword">import</span> java.util.concurrent.ArrayBlockingQueue;
+<span class="tok-keyword">import</span> java.util.concurrent.BlockingQueue;
+
+<span class="tok-keyword">public</span> <span class="tok-keyword">class</span> BlockingQueueMain {
+
+    <span class="tok-keyword">public</span> <span class="tok-keyword">static</span> <span class="tok-keyword">void</span> main(String[] args) <span class="tok-keyword">throws</span> InterruptedException {
+        <span class="tok-comment">// ✅ 최대 2잔까지만 올려둘 수 있는 픽업대(BlockingQueue)!</span>
+        BlockingQueue&lt;String&gt; pickupDesk = <span class="tok-keyword">new</span> ArrayBlockingQueue&lt;&gt;(<span class="tok-number">2</span>);
+
+        <span class="tok-comment">// 생산자(바리스타): 커피 4잔을 만들어 픽업대에 올림</span>
+        Thread barista = <span class="tok-keyword">new</span> Thread(() -&gt; {
+            <span class="tok-keyword">try</span> {
+                <span class="tok-keyword">for</span> (<span class="tok-keyword">int</span> i = <span class="tok-number">1</span>; i &lt;= <span class="tok-number">4</span>; i++) {
+                    String coffee = &quot;아메리카노 #&quot; + i;
+                    System.out.println(&quot;[바리스타] 제조 완료 -&gt; 픽업대 올리기 시도: &quot; + coffee);
+                    pickupDesk.put(coffee); <span class="tok-comment">// 2잔 꽉 차 있으면 손님이 가져갈 때까지 자동 대기!</span>
+                    System.out.println(&quot;[바리스타] ✅ 픽업대 배치 완료: &quot; + coffee + &quot; (현재 &quot; + pickupDesk.size() + &quot;잔)&quot;);
+                }
+            } <span class="tok-keyword">catch</span> (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        <span class="tok-comment">// 소비자(손님): 0.6초마다 픽업대에서 1잔씩 수령</span>
+        Thread customer = <span class="tok-keyword">new</span> Thread(() -&gt; {
+            <span class="tok-keyword">try</span> {
+                <span class="tok-keyword">for</span> (<span class="tok-keyword">int</span> i = <span class="tok-number">1</span>; i &lt;= <span class="tok-number">4</span>; i++) {
+                    Thread.sleep(<span class="tok-number">600</span>);
+                    String coffee = pickupDesk.take(); <span class="tok-comment">// 비어 있으면 바리스타가 올릴 때까지 자동 대기!</span>
+                    System.out.println(&quot;  [손님] ☕ 수령 완료: &quot; + coffee);
+                }
+            } <span class="tok-keyword">catch</span> (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        barista.start();
+        customer.start();
+        barista.join();
+        customer.join();
+        System.out.println(&quot;오늘의 모든 커피 주문 처리 완료!&quot;);
+    }
+}</code></pre></div>
+<hr/>
+<h2 id="ch04-h3" class="deep-dive-heading">🔥 3. 심화 (Deep Dive): 왜 <code>wait()</code>/<code>notify()</code> 대신 <code>BlockingQueue</code>를 쓸까?</h2>
+<ul><li>옛날 <code>Object.wait()</code> / <code>notify()</code>는 <strong>생산자 대기실과 소비자 대기실이 1개로 합쳐져</strong> 있었습니다!<ul><li>그래서 생산자가 소비자를 깨우려고 <code>notify()</code>를 불렀는데, 엉뚱하게 <strong>또 다른 생산자가 깨어나서 바로 다시 잠드는 비효율(스레드 기아 현상)</strong>이 발생했습니다!</li></ul></li><li><strong><code>ReentrantLock</code>의 <code>Condition</code></strong>은 대기실을 <strong><code>producerCond</code> / <code>consumerCond</code> 두 방으로 분리</strong>해, 생산자는 정확히 소비자만, 소비자는 정확히 생산자만 깨웁니다!</li><li>그리고 우리가 방금 쓴 <strong><code>ArrayBlockingQueue</code> 내부가 바로 <code>ReentrantLock</code> + 2개의 <code>Condition</code>으로 완벽하게 구현</strong>되어 있기 때문에, 실무에서는 직접 구현하지 말고 <code>BlockingQueue</code>를 가져다 쓰면 됩니다!</li></ul>
+<hr/>
+<h2 id="ch04-h4">✅ 4. 핵심 요약 &amp; 퀴즈</h2>
+<h3>핵심 요약</h3>
+<ol><li><strong><code>ReentrantLock</code></strong>은 <code>tryLock()</code>(대기 포기/타임아웃)과 공정성 옵션을 제공하며, 반드시 <strong><code>finally { lock.unlock(); }</code></strong>으로 반납한다.</li><li>생산자-소비자 문제는 실무에서 <strong><code>BlockingQueue</code> (<code>ArrayBlockingQueue</code>, <code>LinkedBlockingQueue</code>)</strong>의 <code>put()</code>/<code>take()</code>로 깔끔하게 해결한다.</li></ol>
+<h3>퀴즈</h3>
+<ol><li><strong>Q1</strong>: <code>ReentrantLock</code>을 사용할 때 <code>lock.unlock()</code>을 <code>finally</code> 블록 안에 넣지 않으면 어떤 치명적 사고가 발생하는가?</li><li><strong>Q2</strong>: <code>BlockingQueue</code>가 가득 찬 상태에서 생산자가 <code>put()</code>을 호출하면 에러가 날까, 대기할까?</li></ol>
+<details class="quiz-answer">
+<summary>정답 및 해설 보기</summary>
+<ol><li>임계 영역 실행 중 예외가 발생했을 때 락이 영원히 반납되지 않아, <strong>이후 들어오는 모든 스레드가 영구 대기(서비스 마비)</strong> 상태에 빠집니다!</li><li>에러가 나지 않고, <strong>소비자가 요소를 꺼내 빈 공간이 생길 때까지 스레드가 자동으로 대기(<code>WAITING</code>)</strong>합니다! <em>(즉시 <code>false</code>를 받고 싶으면 <code>offer()</code>를 사용합니다.)</em></li></ol>
+</details>
+<hr/></div><div class="complete-bar"><button type="button" class="done-btn" data-done-btn="ch04" onclick="toggleDone('ch04')">✓ 이 챕터 학습 완료 표시</button></div><div class="chapter-nav"><button type="button" class="nav-btn prev" onclick="goChapter('ch03')"><span class="nav-dir">← 이전 강의</span><span class="nav-title">3강 synchronized와 임계 영역</span></button><button type="button" class="nav-btn next" onclick="goChapter('ch05')"><span class="nav-dir">다음 강의 →</span><span class="nav-title">5강 CAS와 AtomicInteger</span></button></div></article><article id="sec-ch05" class="chapter" data-chapter="ch05" data-short="5강. CAS &amp; Atomic"><div class="section-pills"><a href="#ch05-h0" class="pill" onclick="scrollToId('ch05-h0'); return false;">CAS (Compare-And-Swap) 10초 이해!</a><a href="#ch05-h1" class="pill" onclick="scrollToId('ch05-h1'); return false;">🧪 직접 따라 치는 실습: 일반 `int` vs `synchronized` vs `AtomicInteger` (10만 번 동시 증가 대결!)</a><a href="#ch05-h2" class="pill pill-deep" onclick="scrollToId('ch05-h2'); return false;">🔥 2. 심화 (Deep Dive): CAS는 만능일까? (락 vs CAS 선택 기준!)</a><a href="#ch05-h3" class="pill" onclick="scrollToId('ch05-h3'); return false;">✅ 3. 핵심 요약 &amp; 퀴즈</a></div><div class="prose"><h1>5강. CAS(Compare-And-Swap)와 원자적 연산 (<code>AtomicInteger</code>)</h1>
+<blockquote class="callout"><strong>한 줄 요약</strong>: 숫자 1 더하자고(<code>count++</code>) 매번 무거운 화장실 자물쇠(<code>synchronized</code>, <code>Lock</code>)를 걸고 풀면 아깝습니다! <strong>CPU 하드웨어 명령어로 락 없이 한 방에 값을 안전하게 바꾸는 CAS 기술</strong>과 자바의 <strong><code>AtomicInteger</code></strong>를 배웁니다!</blockquote>
+<hr/>
+<h2 id="ch05-h0">1. CAS (Compare-And-Swap) 10초 이해!</h2>
+<h3>🏷️ 일상 비유: &quot;가격표가 아직 100원이면 101원으로 바꿔!&quot;</h3>
+<ul><li><strong>락(Lock) 방식 (비관적)</strong>: <em>&quot;충돌 날지 모르니까 무조건 문부터 잠그고(<code>synchronized</code>) 작업할래!&quot;</em></li><li><strong>CAS 방식 (낙관적 / 락-프리)</strong>: 문 안 잠그고 일단 값을 읽은 뒤, CPU에게 딱 한 번에 묻습니다:<br/>&gt; <strong>&quot;현재 메모리 값이 내가 아까 본 <code>0</code>과 아직 똑같다면(Compare) <code>1</code>로 바꿔줘(Swap)! 만약 그새 딴 놈이 바꿨으면 실패(<code>false</code>) 알려줘, 내가 다시 읽어서 재시도할게!&quot;</strong></li><li>CPU 하드웨어 자체가 이 &quot;비교+교체&quot;를 <strong>절대 중간에 끼어들 수 없는 단 하나의 원자적(Atomic) 연산</strong>으로 처리해 주므로, <strong>락을 걸지 않고도 초고속으로 완벽한 동시성</strong>을 보장합니다!</li></ul>
+<hr/>
+<h2 id="ch05-h1">🧪 직접 따라 치는 실습: 일반 <code>int</code> vs <code>synchronized</code> vs <code>AtomicInteger</code> (10만 번 동시 증가 대결!)</h2>
+<blockquote class="callout">📁 파일 위치: <code>adv05/AtomicMain.java</code></blockquote>
+<div class="code-block"><div class="code-header"><span class="code-lang">Java</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code><span class="tok-keyword">package</span> adv05;
+
+<span class="tok-keyword">import</span> java.util.ArrayList;
+<span class="tok-keyword">import</span> java.util.List;
+<span class="tok-keyword">import</span> java.util.concurrent.atomic.AtomicInteger;
+
+<span class="tok-keyword">public</span> <span class="tok-keyword">class</span> AtomicMain {
+
+    <span class="tok-keyword">static</span> <span class="tok-keyword">class</span> Counter {
+        <span class="tok-keyword">int</span> normalCount = <span class="tok-number">0</span>;                          <span class="tok-comment">// ❌ 스레드 불안전</span>
+        <span class="tok-keyword">int</span> syncCount = <span class="tok-number">0</span>;                            <span class="tok-comment">// ✅ 락 사용 (안전)</span>
+        AtomicInteger atomicCount = <span class="tok-keyword">new</span> AtomicInteger(<span class="tok-number">0</span>); <span class="tok-comment">// ⭐ CAS 락-프리 (안전 + 빠름!)</span>
+
+        <span class="tok-keyword">void</span> incNormal() { normalCount++; }
+        <span class="tok-keyword">synchronized</span> <span class="tok-keyword">void</span> incSync() { syncCount++; }
+        <span class="tok-keyword">void</span> incAtomic() { atomicCount.incrementAndGet(); }
+    }
+
+    <span class="tok-keyword">public</span> <span class="tok-keyword">static</span> <span class="tok-keyword">void</span> main(String[] args) <span class="tok-keyword">throws</span> InterruptedException {
+        Counter counter = <span class="tok-keyword">new</span> Counter();
+        <span class="tok-keyword">int</span> threadCount = <span class="tok-number">10</span>;
+        <span class="tok-keyword">int</span> loopsPerThread = <span class="tok-number">10_000</span>; <span class="tok-comment">// 기대값: 100,000!</span>
+
+        List&lt;Thread&gt; threads = <span class="tok-keyword">new</span> ArrayList&lt;&gt;();
+        <span class="tok-keyword">for</span> (<span class="tok-keyword">int</span> i = <span class="tok-number">0</span>; i &lt; threadCount; i++) {
+            Thread t = <span class="tok-keyword">new</span> Thread(() -&gt; {
+                <span class="tok-keyword">for</span> (<span class="tok-keyword">int</span> j = <span class="tok-number">0</span>; j &lt; loopsPerThread; j++) {
+                    counter.incNormal();
+                    counter.incSync();
+                    counter.incAtomic();
+                }
+            });
+            threads.add(t);
+            t.start();
+        }
+        <span class="tok-keyword">for</span> (Thread t : threads) t.join();
+
+        System.out.println(&quot;기대값        = &quot; + (threadCount * loopsPerThread));
+        System.out.println(&quot;❌ 일반 <span class="tok-keyword">int</span>   = &quot; + counter.normalCount + &quot; (데이터 유실 발생!)&quot;);
+        System.out.println(&quot;✅ sync <span class="tok-keyword">int</span>   = &quot; + counter.syncCount);
+        System.out.println(&quot;⭐ AtomicInt  = &quot; + counter.atomicCount.get());
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-header"><span class="code-lang">실행 결과</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code>기대값        = 100000
+❌ 일반 int   = 41832 (데이터 유실 발생!)
+✅ sync int   = 100000
+⭐ AtomicInt  = 100000</code></pre></div>
+<hr/>
+<h2 id="ch05-h2" class="deep-dive-heading">🔥 2. 심화 (Deep Dive): CAS는 만능일까? (락 vs CAS 선택 기준!)</h2>
+<ul><li>CAS는 충돌이 나면 성공할 때까지 <code>while</code> 루프를 돌며 CPU를 계속 쓰는 <strong>스핀 대기(Spin-wait)</strong> 방식입니다.</li><li><strong>따라서 실무 선택 기준이 아주 명확합니다</strong>:<ul><li><strong>⭐ CAS (<code>AtomicInteger</code>, <code>AtomicLong</code>, <code>AtomicReference</code>)</strong>: 숫자 증가/감소, 상태 플래그 전환처럼 <strong>나노초 만에 끝나는 초단기 연산</strong> → 락보다 훨씬 빠름!</li><li><strong>🔒 락 (<code>synchronized</code> / <code>ReentrantLock</code>)</strong>: DB 조회, 파일 쓰기, 여러 객체를 함께 수정하는 <strong>시간이 좀 걸리는 복잡한 비즈니스 작업</strong> → 스레드를 재워두는 락 방식이 CPU 낭비 없이 훨씬 유리!</li></ul></li></ul>
+<hr/>
+<h2 id="ch05-h3">✅ 3. 핵심 요약 &amp; 퀴즈</h2>
+<h3>핵심 요약</h3>
+<ol><li><strong>CAS</strong>는 락을 걸지 않고 CPU 원자 명령어로 <strong>&quot;예상 값과 같으면 새 값으로 교체&quot;</strong>를 수행한다.</li><li>단순 카운터, 시퀀스 ID 발급(<code>AtomicLong</code>)에는 <code>synchronized</code> 대신 <strong><code>AtomicInteger</code> / <code>AtomicLong</code></strong>이 실무 표준이다!</li></ol>
+<h3>퀴즈</h3>
+<ol><li><strong>Q1</strong>: 1초씩 걸리는 외부 결제 API 호출 로직을 CAS 스핀 루프로 감싸면 어떤 문제가 생길까?</li><li><strong>Q2</strong>: <code>AtomicInteger</code>에서 현재 값을 1 증가시키고 증가된 값을 반환하는 대표 메서드는?</li></ol>
+<details class="quiz-answer">
+<summary>정답 및 해설 보기</summary>
+<ol><li>기다리는 다른 스레드들이 잠들지 않고 1초 내내 <code>while</code> 루프를 미친 듯이 돌며 <strong>CPU 사용률을 100%까지 태워버리는(Busy Waiting)</strong> 문제가 발생합니다! 오래 걸리는 작업은 반드시 Lock을 써야 합니다.</li><li><strong><code>incrementAndGet()</code></strong>입니다. (반대로 현재 값을 먼저 반환하고 1 증가시키는 건 <code>getAndIncrement()</code>!)</li></ol>
+</details>
+<hr/></div><div class="complete-bar"><button type="button" class="done-btn" data-done-btn="ch05" onclick="toggleDone('ch05')">✓ 이 챕터 학습 완료 표시</button></div><div class="chapter-nav"><button type="button" class="nav-btn prev" onclick="goChapter('ch04')"><span class="nav-dir">← 이전 강의</span><span class="nav-title">4강 ReentrantLock &amp; BlockingQueue</span></button><button type="button" class="nav-btn next" onclick="goChapter('ch06')"><span class="nav-dir">다음 강의 →</span><span class="nav-title">6강 동시성 컬렉션</span></button></div></article><article id="sec-ch06" class="chapter" data-chapter="ch06" data-short="6강. 동시성 컬렉션"><div class="section-pills"><a href="#ch06-h0" class="pill" onclick="scrollToId('ch06-h0'); return false;">일반 컬렉션 vs `synchronized` 래퍼 vs 동시성 컬렉션</a><a href="#ch06-h1" class="pill" onclick="scrollToId('ch06-h1'); return false;">🧪 직접 따라 치는 실습: `HashMap` 동시성 파괴 재현 vs `ConcurrentHashMap` 완벽 방어</a><a href="#ch06-h2" class="pill pill-deep" onclick="scrollToId('ch06-h2'); return false;">🔥 2. 심화 (Deep Dive): 실무 동시성 컬렉션 선택 치트시트 &amp; 주의점!</a><a href="#ch06-h3" class="pill" onclick="scrollToId('ch06-h3'); return false;">✅ 3. 핵심 요약 &amp; 퀴즈</a></div><div class="prose"><h1>6강. 동시성 컬렉션 (<code>ConcurrentHashMap</code>)</h1>
+<blockquote class="callout"><strong>한 줄 요약</strong>: 평범한 <code>ArrayList</code>, <code>HashMap</code>, <code>HashSet</code>은 멀티스레드에서 동시에 <code>add()</code>/<code>put()</code>하면 데이터가 증발하거나 에러가 터집니다! <strong>분할 락과 CAS로 안전성과 속도 두 마리 토끼를 잡은 동시성 컬렉션</strong>을 익힙니다.</blockquote>
+<hr/>
+<h2 id="ch06-h0">1. 일반 컬렉션 vs <code>synchronized</code> 래퍼 vs 동시성 컬렉션</h2>
+<h3>🏪 일상 비유: 대형 마트 계산대</h3>
+<ul><li><strong>일반 <code>HashMap</code></strong>: 계산대 규칙 없음 → 손님 2명이 동시에 같은 칸에 물건을 넣다가 <strong>데이터 증발 &amp; 배열 깨짐! 💥</strong></li><li><strong><code>Collections.synchronizedMap</code></strong>: 마트 <strong>입구 문 자체를 잠가서</strong> 한 번에 손님 1명만 입장! 안전하지만 100명 몰리면 극심한 병목! 🐢</li><li><strong><code>ConcurrentHashMap</code> ⭐</strong>: 계산대(버킷)마다 <strong>따로따로 작은 자물쇠 + CAS</strong>를 걸어, <strong>서로 다른 키를 다루는 손님 100명이 동시에 쌩쌩 통과!</strong> ⚡</li></ul>
+<hr/>
+<h2 id="ch06-h1">🧪 직접 따라 치는 실습: <code>HashMap</code> 동시성 파괴 재현 vs <code>ConcurrentHashMap</code> 완벽 방어</h2>
+<blockquote class="callout">📁 파일 위치: <code>adv06/ConcurrentMapMain.java</code></blockquote>
+<div class="code-block"><div class="code-header"><span class="code-lang">Java</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code><span class="tok-keyword">package</span> adv06;
+
+<span class="tok-keyword">import</span> java.util.*;
+<span class="tok-keyword">import</span> java.util.concurrent.ConcurrentHashMap;
+
+<span class="tok-keyword">public</span> <span class="tok-keyword">class</span> ConcurrentMapMain {
+
+    <span class="tok-keyword">public</span> <span class="tok-keyword">static</span> <span class="tok-keyword">void</span> main(String[] args) <span class="tok-keyword">throws</span> InterruptedException {
+        Map&lt;Integer, String&gt; unsafeMap = <span class="tok-keyword">new</span> HashMap&lt;&gt;();
+        Map&lt;Integer, String&gt; safeMap = <span class="tok-keyword">new</span> ConcurrentHashMap&lt;&gt;();
+
+        <span class="tok-keyword">int</span> threadCount = <span class="tok-number">10</span>;
+        <span class="tok-keyword">int</span> itemsPerThread = <span class="tok-number">2_000</span>; <span class="tok-comment">// 기대 크기: 20,000!</span>
+
+        List&lt;Thread&gt; threads = <span class="tok-keyword">new</span> ArrayList&lt;&gt;();
+        <span class="tok-keyword">for</span> (<span class="tok-keyword">int</span> t = <span class="tok-number">0</span>; t &lt; threadCount; t++) {
+            <span class="tok-keyword">final</span> <span class="tok-keyword">int</span> threadId = t;
+            Thread worker = <span class="tok-keyword">new</span> Thread(() -&gt; {
+                <span class="tok-keyword">for</span> (<span class="tok-keyword">int</span> i = <span class="tok-number">0</span>; i &lt; itemsPerThread; i++) {
+                    <span class="tok-keyword">int</span> key = threadId * itemsPerThread + i;
+                    unsafeMap.put(key, &quot;val-&quot; + key);
+                    safeMap.put(key, &quot;val-&quot; + key);
+                }
+            });
+            threads.add(worker);
+            worker.start();
+        }
+        <span class="tok-keyword">for</span> (Thread w : threads) w.join();
+
+        System.out.println(&quot;기대 크기             = &quot; + (threadCount * itemsPerThread));
+        System.out.println(&quot;❌ HashMap 크기       = &quot; + unsafeMap.size() + &quot; (유실되거나 꼬임!)&quot;);
+        System.out.println(&quot;⭐ ConcurrentHashMap  = &quot; + safeMap.size());
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-header"><span class="code-lang">실행 결과</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code>기대 크기             = 20000
+❌ HashMap 크기       = 17942 (유실되거나 꼬임!)
+⭐ ConcurrentHashMap  = 20000</code></pre></div>
+<hr/>
+<h2 id="ch06-h2" class="deep-dive-heading">🔥 2. 심화 (Deep Dive): 실무 동시성 컬렉션 선택 치트시트 &amp; 주의점!</h2>
+<div class="table-wrap"><table><thead><tr><th>일반 컬렉션</th><th>멀티스레드 대안 ⭐</th><th>특징</th></tr></thead><tbody><tr><td><code>HashMap</code></td><td><strong><code>ConcurrentHashMap</code></strong></td><td>버킷별 CAS + 세밀한 락 (읽기는 락 없음!) — <strong>실무 1순위!</strong></td></tr><tr><td><code>HashSet</code></td><td><strong><code>ConcurrentHashMap.newKeySet()</code></strong></td><td><code>ConcurrentHashMap</code> 기반의 스레드 안전 <code>Set</code></td></tr><tr><td><code>ArrayList</code></td><td><strong><code>CopyOnWriteArrayList</code></strong></td><td><strong>읽기가 99%이고 쓰기가 극히 드물 때</strong> (쓸 때마다 배열 전체 복사 → 읽기는 락 없이 초고속!)</td></tr><tr><td><code>ArrayDeque</code></td><td><strong><code>ConcurrentLinkedQueue</code></strong> / <strong><code>BlockingQueue</code></strong></td><td>스레드 안전 대기열 (4강 참고!)</td></tr></tbody></table></div>
+<blockquote class="callout callout-warn">⚠️ <strong><code>ConcurrentHashMap</code> 쓸 때도 조심할 복합 연산!</strong><br/><code>if (!map.containsKey(k)) map.put(k, v);</code>처럼 <strong>2줄로 나누면 그 틈에 다른 스레드가 끼어들 수 있습니다!</strong><br/>반드시 원자적 메서드인 <strong><code>map.putIfAbsent(k, v)</code></strong> 또는 <strong><code>map.compute(k, (key, oldVal) -&gt; ...)</code></strong> 한 줄로 처리하세요!</blockquote>
+<hr/>
+<h2 id="ch06-h3">✅ 3. 핵심 요약 &amp; 퀴즈</h2>
+<h3>핵심 요약</h3>
+<ol><li>멀티스레드 환경에서 공유 <code>Map</code>은 무조건 <strong><code>ConcurrentHashMap</code></strong>을 사용한다.</li><li><code>ConcurrentHashMap</code>은 전체 락이 아니라 <strong>버킷 단위 분할 락 + CAS</strong>로 높은 동시 처리량을 보장한다.</li><li>조회 후 수정 같은 2단계 연산은 <strong><code>compute()</code> / <code>putIfAbsent()</code></strong> 같은 원자적 메서드를 쓴다.</li></ol>
+<h3>퀴즈</h3>
+<ol><li><strong>Q1</strong>: <code>CopyOnWriteArrayList</code>는 <strong>읽기가 많을 때</strong> 유리할까, <strong>쓰기(<code>add</code>)가 초당 10만 번씩 일어날 때</strong> 유리할까?</li><li><strong>Q2</strong>: <code>ConcurrentHashMap</code>에 <code>null</code> Key나 <code>null</code> Value를 <code>put</code>할 수 있을까?</li></ol>
+<details class="quiz-answer">
+<summary>정답 및 해설 보기</summary>
+<ol><li><strong>읽기가 압도적으로 많고 쓰기가 드물 때</strong> 유리합니다! 쓸 때마다 내부 배열 전체를 새로 복사하기 때문에 쓰기가 잦으면 성능이 크게 떨어집니다.</li><li><strong>불가능합니다 (<code>NullPointerException</code> 발생)!</strong> 멀티스레드에서 <code>get(key)</code>가 <code>null</code>을 반환했을 때 &quot;키가 없는 건지, 값이 원래 <code>null</code>인 건지&quot; 모호해지는 동시성 버그를 막기 위해 의도적으로 <code>null</code>을 금지합니다.</li></ol>
+</details>
+<hr/></div><div class="complete-bar"><button type="button" class="done-btn" data-done-btn="ch06" onclick="toggleDone('ch06')">✓ 이 챕터 학습 완료 표시</button></div><div class="chapter-nav"><button type="button" class="nav-btn prev" onclick="goChapter('ch05')"><span class="nav-dir">← 이전 강의</span><span class="nav-title">5강 CAS와 AtomicInteger</span></button><button type="button" class="nav-btn next" onclick="goChapter('ch07')"><span class="nav-dir">다음 강의 →</span><span class="nav-title">7강 스레드 풀 · Future · 가상 스레드</span></button></div></article><article id="sec-ch07" class="chapter" data-chapter="ch07" data-short="7강. 스레드 풀 &amp; 가상 스레드"><div class="section-pills"><a href="#ch07-h0" class="pill" onclick="scrollToId('ch07-h0'); return false;">스레드 풀(`ExecutorService`)과 `Callable` / `Future`</a><a href="#ch07-h1" class="pill" onclick="scrollToId('ch07-h1'); return false;">🧪 직접 따라 치는 실습: 스레드 풀 병렬 호출(`Future`) &amp; Java 21 가상 스레드 체험!</a><a href="#ch07-h2" class="pill pill-deep" onclick="scrollToId('ch07-h2'); return false;">🔥 2. 심화 (Deep Dive): Java 21 가상 스레드 원리 &amp; 실무 `ThreadPoolExecutor` 주의점</a><a href="#ch07-h3" class="pill" onclick="scrollToId('ch07-h3'); return false;">✅ 3. 핵심 요약 &amp; 퀴즈</a></div><div class="prose"><h1>7강. 스레드 풀(<code>ExecutorService</code>), <code>Future</code> &amp; Java 21 가상 스레드</h1>
+<blockquote class="callout"><strong>한 줄 요약</strong>: 요청이 올 때마다 <code>new Thread()</code>를 만들면 스레드 생성 비용(메모리 1MB + OS 호출) 때문에 서버가 뻗습니다! <strong>미리 스레드를 뽑아 재사용하는 <code>ExecutorService</code>(스레드 풀)</strong>와 <strong>Java 21의 혁명적인 &#x27;가상 스레드(Virtual Threads)&#x27;</strong>를 직접 체험합니다!</blockquote>
+<hr/>
+<h2 id="ch07-h0">1. 스레드 풀(<code>ExecutorService</code>)과 <code>Callable</code> / <code>Future</code></h2>
+<h3>🚕 일상 비유: 택시 회사(스레드 풀)와 주문 영수증(<code>Future</code>)</h3>
+<ul><li><strong><code>ExecutorService</code> (스레드 풀)</strong>: 손님 올 때마다 자동차 공장에서 택시를 새로 뽑지 않고, <strong>미리 택시 10대를 대기시켜 두고(풀)</strong> 손님 태우고 돌아오면 다음 손님을 태움!</li><li><strong><code>Callable&lt;T&gt;</code></strong>: <code>Runnable</code>과 똑같지만 <strong>결과값(<code>T</code>)을 <code>return</code>할 수 있고 체크 예외도 던질 수 있음!</strong></li><li><strong><code>Future&lt;T&gt;</code></strong>: 작업을 맡기자마자 바로 돌려받는 <strong>&#x27;주문 영수증(교환권)&#x27;</strong>! 나중에 <code>future.get()</code>을 부르면 완성된 결과물을 꺼내 줍니다! (아직 안 끝났으면 끝날 때까지 대기)</li></ul>
+<hr/>
+<h2 id="ch07-h1">🧪 직접 따라 치는 실습: 스레드 풀 병렬 호출(<code>Future</code>) &amp; Java 21 가상 스레드 체험!</h2>
+<blockquote class="callout">📁 파일 위치: <code>adv07/ExecutorAndVirtualThreadMain.java</code></blockquote>
+<div class="code-block"><div class="code-header"><span class="code-lang">Java</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code><span class="tok-keyword">package</span> adv07;
+
+<span class="tok-keyword">import</span> java.util.concurrent.*;
+
+<span class="tok-keyword">public</span> <span class="tok-keyword">class</span> ExecutorAndVirtualThreadMain {
+
+    <span class="tok-comment">// 1초 걸리는 외부 API 호출 시뮬레이션</span>
+    <span class="tok-keyword">static</span> String callExternalApi(String apiName) <span class="tok-keyword">throws</span> InterruptedException {
+        Thread.sleep(<span class="tok-number">1000</span>);
+        <span class="tok-keyword">return</span> apiName + &quot; 응답 완료 (스레드: &quot; + Thread.currentThread() + &quot;)&quot;;
+    }
+
+    <span class="tok-keyword">public</span> <span class="tok-keyword">static</span> <span class="tok-keyword">void</span> main(String[] args) <span class="tok-keyword">throws</span> Exception {
+        <span class="tok-comment">// === 1. 고정 크기 스레드 풀 (ExecutorService + Future) ===</span>
+        <span class="tok-keyword">long</span> start = System.currentTimeMillis();
+        <span class="tok-comment">// ✅ Java 19+: ExecutorService가 AutoCloseable 구현 -&gt; try-with-resources로 자동 shutdown!</span>
+        <span class="tok-keyword">try</span> (ExecutorService es = Executors.newFixedThreadPool(<span class="tok-number">2</span>)) {
+            <span class="tok-comment">// 두 작업을 동시에 던지고 &#x27;영수증(Future)&#x27;만 즉시 받음!</span>
+            Future&lt;String&gt; f1 = es.submit(() -&gt; callExternalApi(&quot;회원 API&quot;));
+            Future&lt;String&gt; f2 = es.submit(() -&gt; callExternalApi(&quot;할인 API&quot;));
+
+            <span class="tok-comment">// 결과 수령: 각 1초짜리 작업 2개가 병렬로 돌아서 총 2초가 아니라 &#x27;1초&#x27; 만에 끝남!</span>
+            System.out.println(f1.get());
+            System.out.println(f2.get());
+        }
+        System.out.println(&quot;병렬 실행 총 소요 시간: &quot; + (System.currentTimeMillis() - start) + &quot;ms\n&quot;);
+
+        <span class="tok-comment">// === 2. ⭐ Java 21 혁명: 가상 스레드(Virtual Threads) 1,000개 동시 실행! ===</span>
+        <span class="tok-keyword">long</span> vStart = System.currentTimeMillis();
+        <span class="tok-keyword">try</span> (ExecutorService vEs = Executors.newVirtualThreadPerTaskExecutor()) {
+            <span class="tok-keyword">for</span> (<span class="tok-keyword">int</span> i = <span class="tok-number">0</span>; i &lt; <span class="tok-number">1_000</span>; i++) {
+                vEs.submit(() -&gt; {
+                    Thread.sleep(<span class="tok-number">500</span>); <span class="tok-comment">// I/O 대기 0.5초 시뮬레이션!</span>
+                    <span class="tok-keyword">return</span> &quot;OK&quot;;
+                });
+            }
+        } <span class="tok-comment">// 1,000개가 전부 끝날 때까지 자동 대기!</span>
+        System.out.println(&quot;가상 스레드 <span class="tok-number">1</span>,000개 동시 <span class="tok-number">0</span>.5초 대기 -&gt; 총 소요 시간: &quot;
+                + (System.currentTimeMillis() - vStart) + &quot;ms!&quot;);
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-header"><span class="code-lang">실행 결과</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code>회원 API 응답 완료 (스레드: Thread[pool-1-thread-1,5,main])
+할인 API 응답 완료 (스레드: Thread[pool-1-thread-2,5,main])
+병렬 실행 총 소요 시간: 1012ms
+
+가상 스레드 1,000개 동시 0.5초 대기 -&gt; 총 소요 시간: 530ms!</code></pre></div>
+<blockquote class="callout">🤯 <strong>충격적인 결과</strong>: 일반 OS 스레드 1,000개를 만들면 메모리가 1GB 가까이 들지만, <strong>Java 21 가상 스레드 1,000개는 단 몇 MB 메모리로 0.5초 만에 1,000개 I/O 대기를 한 번에 끝내버립니다!</strong></blockquote>
+<hr/>
+<h2 id="ch07-h2" class="deep-dive-heading">🔥 2. 심화 (Deep Dive): Java 21 가상 스레드 원리 &amp; 실무 <code>ThreadPoolExecutor</code> 주의점</h2>
+<h3>2-1. 가상 스레드(Virtual Thread)는 어떻게 수만 개를 띄워도 가벼울까?</h3>
+<ul><li><strong>기존 플랫폼 스레드</strong>: 자바 스레드 1개 = OS 커널 스레드 1개 (1:1 매핑, 무거움). DB 응답 기다리는 동안 OS 스레드가 멍하니 놀음!</li><li><strong>Java 21 가상 스레드</strong>: JVM이 직접 관리하는 초경량 스레드(메모리 수 KB!). 가상 스레드가 <code>sleep</code>이나 DB/네트워크 I/O 대기를 만나면 <strong>OS 캐리어 스레드에서 잠시 내려와서(Unmount) 다른 가상 스레드에게 CPU를 양보</strong>합니다!</li><li><strong>스프링 부트 3.2+ 적용법</strong>: <code>application.yml</code>에 <strong><code>spring.threads.virtual.enabled: true</code></strong> 딱 한 줄!</li><li><em>(주의: Java 21~23에서는 가상 스레드 안에서 오래 걸리는 <code>synchronized</code> 블록을 잡으면 캐리어 스레드에 고정되는 Pinning 이슈가 있어 <code>ReentrantLock</code> 사용이 권장됩니다. Java 24에서 Pinning도 해결!)</em></li></ul>
+<h3>2-2. 실무 스레드 풀 생성 주의 (<code>Executors.newFixedThreadPool</code>의 함정!)</h3>
+<ul><li><code>Executors.newFixedThreadPool(10)</code>의 내부 작업 대기열(<code>LinkedBlockingQueue</code>) 크기가 <strong>무한대(<code>Integer.MAX_VALUE</code>)</strong>입니다!</li><li>트래픽이 폭발하면 대기열에 작업이 수백만 개 쌓이다가 <strong><code>OutOfMemoryError</code></strong>로 서버가 죽을 수 있습니다!</li><li>그래서 실무 운영 서버에서는 대기열 크기를 명시적으로 제한한 <strong><code>new ThreadPoolExecutor(core, max, keepAlive, unit, new ArrayBlockingQueue&lt;&gt;(100))</code></strong> (또는 스프링의 <code>ThreadPoolTaskExecutor</code>)를 사용합니다.</li></ul>
+<hr/>
+<h2 id="ch07-h3">✅ 3. 핵심 요약 &amp; 퀴즈</h2>
+<h3>핵심 요약</h3>
+<ol><li>실무에서는 <code>new Thread()</code> 대신 스레드를 재사용하는 <strong><code>ExecutorService</code>(스레드 풀)</strong>를 사용한다.</li><li>결과값이 필요한 비동기 작업은 <strong><code>Callable</code> + <code>Future</code></strong>(또는 비동기 체이닝 <strong><code>CompletableFuture</code></strong>)를 쓴다.</li><li><strong>Java 21 가상 스레드</strong>는 I/O 대기 작업에서 초경량으로 수만 개의 동시 요청을 처리할 수 있다.</li></ol>
+<h3>퀴즈</h3>
+<ol><li><strong>Q1</strong>: <code>Future&lt;String&gt; f1 = es.submit(...); f1.get(); Future&lt;String&gt; f2 = es.submit(...); f2.get();</code>처럼 작성하면 1초짜리 작업 2개가 총 몇 초 걸릴까?</li><li><strong>Q2</strong>: <code>Runnable</code>과 <code>Callable</code>의 가장 큰 차이점 2가지는?</li></ol>
+<details class="quiz-answer">
+<summary>정답 및 해설 보기</summary>
+<ol><li><strong>2초!</strong> <code>f1.get()</code>을 바로 호출해서 첫 번째 작업이 끝날 때까지 기다린 뒤에야 <code>f2</code>를 제출했기 때문에 직렬 실행이 됩니다! <strong>먼저 <code>submit()</code>을 다 던져두고, 나중에 <code>get()</code>을 모아서 호출</strong>해야 병렬 실행(1초)이 됩니다!</li><li><code>Callable</code>은 ① <strong>반환값(<code>T</code>)</strong>을 돌려줄 수 있고, ② <strong>체크 예외(<code>throws Exception</code>)</strong>를 메서드 밖으로 던질 수 있습니다.</li></ol>
+</details>
+<hr/></div><div class="complete-bar"><button type="button" class="done-btn" data-done-btn="ch07" onclick="toggleDone('ch07')">✓ 이 챕터 학습 완료 표시</button></div><div class="chapter-nav"><button type="button" class="nav-btn prev" onclick="goChapter('ch06')"><span class="nav-dir">← 이전 강의</span><span class="nav-title">6강 동시성 컬렉션</span></button><button type="button" class="nav-btn next" onclick="goChapter('ch08')"><span class="nav-dir">다음 강의 →</span><span class="nav-title">8강 문자 인코딩과 I/O 최적화</span></button></div></article><article id="sec-ch08" class="chapter" data-chapter="ch08" data-short="8강. 인코딩 &amp; I/O"><div class="section-pills"><a href="#ch08-h0" class="pill" onclick="scrollToId('ch08-h0'); return false;">문자 인코딩: 무조건 **UTF-8** 하나로 통일하라!</a><a href="#ch08-h1" class="pill" onclick="scrollToId('ch08-h1'); return false;">왜 1바이트씩 읽으면 느리고, 버퍼(`Buffered`)는 100배 빠를까?</a><a href="#ch08-h2" class="pill" onclick="scrollToId('ch08-h2'); return false;">🧪 직접 따라 치는 실습: 버퍼 유무 속도 비교 &amp; 모던 `Files` API (1줄 파일 읽기/쓰기)</a><a href="#ch08-h3" class="pill pill-deep" onclick="scrollToId('ch08-h3'); return false;">🔥 3. 심화 (Deep Dive): I/O 스트림의 데코레이터 패턴 &amp; 대용량 파일 주의!</a><a href="#ch08-h4" class="pill" onclick="scrollToId('ch08-h4'); return false;">✅ 4. 핵심 요약 &amp; 퀴즈</a></div><div class="prose"><h1>8강. 문자 인코딩과 자바 I/O 스트림 최적화</h1>
+<blockquote class="callout"><strong>한 줄 요약</strong>: 한글이 <code>???</code>로 깨지는 이유(<strong>UTF-8 vs EUC-KR</strong>)와, 파일을 1바이트씩 읽을 때보다 <strong>버퍼(<code>BufferedStream</code>)로 한 번에 퍼 올릴 때 100배 빨라지는 원리</strong>, 그리고 실무에서 가장 편한 <strong><code>Files</code> 유틸리티</strong>를 익힙니다!</blockquote>
+<hr/>
+<h2 id="ch08-h0">1. 문자 인코딩: 무조건 <strong>UTF-8</strong> 하나로 통일하라!</h2>
+<p>컴퓨터는 글자를 모르고 오직 <strong>숫자(바이트: <code>0</code>과 <code>1</code>)</strong>만 압니다. 글자를 숫자로 바꾸는 사전이 <strong>문자 집합(Charset)</strong>입니다!</p>
+<ul><li><strong>ASCII</strong>: 영어/숫자만 1바이트(128개) 표현.</li><li><strong>EUC-KR / MS949</strong>: 옛날 윈도우 한국어 전용(한글 2바이트) — 외국어·이모지 못 씀!</li><li><strong>UTF-8 ⭐ (전 세계 현대 표준)</strong>: 영어 1바이트, <strong>한글 3바이트</strong>, 이모지 4바이트! Java 18+부터는 기본 문자셋이 아예 UTF-8로 고정되었습니다!</li><li><strong>글자가 깨지는 이유</strong>: UTF-8(3바이트)로 저장한 한글을 EUC-KR(2바이트) 사전으로 읽으려니까 바이트가 어긋나서 <code>뷁???</code>처럼 깨지는 것!</li></ul>
+<hr/>
+<h2 id="ch08-h1">2. 왜 1바이트씩 읽으면 느리고, 버퍼(<code>Buffered</code>)는 100배 빠를까?</h2>
+<h3>🪣 일상 비유: 우물에서 물 퍼 오기</h3>
+<ul><li><strong>1바이트씩 읽기 (<code>FileInputStream.read()</code>)</strong>: <strong>티스푼</strong>으로 우물(디스크)에 100만 번 왕복해서 물 1L 퍼 오기! (디스크/OS 시스템 콜을 100만 번 호출 → 극도로 느림!)</li><li><strong>버퍼 읽기 (<code>BufferedInputStream</code> — 기본 8KB)</strong>: <strong>큰 양동이(8,192바이트)</strong>로 딱 125번만 왕복해서 물 1L 퍼 오기! (<strong>약 100배 이상 빠름!</strong>)</li></ul>
+<hr/>
+<h2 id="ch08-h2">🧪 직접 따라 치는 실습: 버퍼 유무 속도 비교 &amp; 모던 <code>Files</code> API (1줄 파일 읽기/쓰기)</h2>
+<blockquote class="callout">📁 파일 위치: <code>adv08/IoPerfMain.java</code></blockquote>
+<div class="code-block"><div class="code-header"><span class="code-lang">Java</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code><span class="tok-keyword">package</span> adv08;
+
+<span class="tok-keyword">import</span> java.io.*;
+<span class="tok-keyword">import</span> java.nio.charset.StandardCharsets;
+<span class="tok-keyword">import</span> java.nio.file.Files;
+<span class="tok-keyword">import</span> java.nio.file.Path;
+
+<span class="tok-keyword">public</span> <span class="tok-keyword">class</span> IoPerfMain {
+    <span class="tok-keyword">public</span> <span class="tok-keyword">static</span> <span class="tok-keyword">void</span> main(String[] args) <span class="tok-keyword">throws</span> IOException {
+        Path tempFile = Path.of(&quot;temp-io-test.dat&quot;);
+        <span class="tok-keyword">int</span> fileSize = <span class="tok-number">500_000</span>; <span class="tok-comment">// 500KB 테스트 파일 생성</span>
+
+        <span class="tok-comment">// 1. 버퍼 없이 1바이트씩 쓰기 (느림!)</span>
+        <span class="tok-keyword">long</span> t1 = System.currentTimeMillis();
+        <span class="tok-keyword">try</span> (FileOutputStream fos = <span class="tok-keyword">new</span> FileOutputStream(tempFile.toFile())) {
+            <span class="tok-keyword">for</span> (<span class="tok-keyword">int</span> i = <span class="tok-number">0</span>; i &lt; fileSize; i++) fos.write(<span class="tok-number">65</span>);
+        }
+        System.out.println(&quot;1바이트씩 쓰기: &quot; + (System.currentTimeMillis() - t1) + &quot;ms&quot;);
+
+        <span class="tok-comment">// 2. BufferedOutputStream으로 버퍼 모아서 쓰기 (초고속!)</span>
+        <span class="tok-keyword">long</span> t2 = System.currentTimeMillis();
+        <span class="tok-keyword">try</span> (BufferedOutputStream bos = <span class="tok-keyword">new</span> BufferedOutputStream(<span class="tok-keyword">new</span> FileOutputStream(tempFile.toFile()))) {
+            <span class="tok-keyword">for</span> (<span class="tok-keyword">int</span> i = <span class="tok-number">0</span>; i &lt; fileSize; i++) bos.write(<span class="tok-number">65</span>);
+        }
+        System.out.println(&quot;버퍼 모아서 쓰기: &quot; + (System.currentTimeMillis() - t2) + &quot;ms&quot;);
+
+        <span class="tok-comment">// 3. ⭐ 현대 자바 실무 최강: Files.writeString / readString (단 1줄!)</span>
+        Path textFile = Path.of(&quot;beancafe-memo.txt&quot;);
+        Files.writeString(textFile, &quot;아메리카노 <span class="tok-number">4</span>,500원\n카페라떼 <span class="tok-number">5</span>,000원 ☕&quot;, StandardCharsets.UTF_8);
+        String content = Files.readString(textFile, StandardCharsets.UTF_8);
+        System.out.println(&quot;읽은 파일 내용:\n&quot; + content);
+
+        <span class="tok-comment">// 테스트 후 임시 파일 정리</span>
+        Files.deleteIfExists(tempFile);
+        Files.deleteIfExists(textFile);
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-header"><span class="code-lang">실행 결과</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code>1바이트씩 쓰기: 350~800ms
+버퍼 모아서 쓰기: 3~10ms (약 100배 차이!)
+읽은 파일 내용:
+아메리카노 4,500원
+카페라떼 5,000원 ☕</code></pre></div>
+<hr/>
+<h2 id="ch08-h3" class="deep-dive-heading">🔥 3. 심화 (Deep Dive): I/O 스트림의 데코레이터 패턴 &amp; 대용량 파일 주의!</h2>
+<ol><li><strong>I/O의 객체 지향 설계 (데코레이터 패턴)</strong>:<ul><li><code>new BufferedReader(new InputStreamReader(new FileInputStream(file), UTF_8))</code>처럼 기본 스트림을 보조 스트림(버퍼링, 문자 변환)으로 양파 껍질처럼 감싸 기능을 조합하는 구조가 바로 <strong>데코레이터 패턴</strong>입니다!</li></ul></li><li><strong>대용량 파일(예: 10GB 로그) 주의</strong>:<ul><li><code>Files.readString()</code>이나 <code>Files.readAllLines()</code>는 파일 전체를 한 번에 힙 메모리에 올리므로 대용량 파일에서 <code>OutOfMemoryError</code>가 터집니다!</li><li>수백 MB 이상 대용량 파일은 <strong><code>Files.lines(path)</code> (스트림으로 1줄씩 읽기)</strong>나 <strong><code>BufferedReader.readLine()</code></strong>으로 스트리밍 처리하세요!</li></ul></li></ol>
+<hr/>
+<h2 id="ch08-h4">✅ 4. 핵심 요약 &amp; 퀴즈</h2>
+<h3>핵심 요약</h3>
+<ol><li>문자 인코딩은 전 세계 표준인 <strong><code>StandardCharsets.UTF_8</code></strong>로 통일한다 (한글 3바이트).</li><li>디스크 I/O는 시스템 콜 비용이 크므로 반드시 <strong>버퍼(<code>BufferedInputStream</code>/<code>BufferedReader</code>)</strong>를 사용한다.</li><li>소형 텍스트 파일 읽기/쓰기는 Java 11+의 <strong><code>Files.readString()</code> / <code>Files.writeString()</code></strong>이 가장 깔끔하다.</li></ol>
+<h3>퀴즈</h3>
+<ol><li><strong>Q1</strong>: <code>&quot;한글&quot;</code> 2글자를 <code>UTF-8</code>로 인코딩하면 총 몇 바이트가 될까?</li><li><strong>Q2</strong>: 5GB짜리 서버 로그 파일을 분석할 때 <code>Files.readAllLines()</code> 대신 <code>Files.lines()</code>를 써야 하는 이유는?</li></ol>
+<details class="quiz-answer">
+<summary>정답 및 해설 보기</summary>
+<ol><li><strong>6바이트!</strong> (<code>UTF-8</code>에서 한글 1글자는 3바이트입니다.)</li><li><code>readAllLines()</code>는 5GB 전체를 힙 메모리에 한꺼번에 올려 <code>OutOfMemoryError</code>가 발생하지만, <code>Files.lines()</code>는 한 줄씩 스트림으로 읽어 메모리를 거의 쓰지 않습니다! (단, <code>try (Stream&lt;String&gt; lines = Files.lines(path))</code>로 반드시 닫아주세요!)</li></ol>
+</details>
+<hr/></div><div class="complete-bar"><button type="button" class="done-btn" data-done-btn="ch08" onclick="toggleDone('ch08')">✓ 이 챕터 학습 완료 표시</button></div><div class="chapter-nav"><button type="button" class="nav-btn prev" onclick="goChapter('ch07')"><span class="nav-dir">← 이전 강의</span><span class="nav-title">7강 스레드 풀 · Future · 가상 스레드</span></button><button type="button" class="nav-btn next" onclick="goChapter('ch09')"><span class="nav-dir">다음 강의 →</span><span class="nav-title">9강 TCP/IP 네트워크와 소켓</span></button></div></article><article id="sec-ch09" class="chapter" data-chapter="ch09" data-short="9강. TCP/IP &amp; 소켓"><div class="section-pills"><a href="#ch09-h0" class="pill" onclick="scrollToId('ch09-h0'); return false;">네트워크 3대 핵심 개념 (10초 비유!)</a><a href="#ch09-h1" class="pill" onclick="scrollToId('ch09-h1'); return false;">🧪 직접 따라 치는 실습: 한 파일에서 실행하는 TCP 에코 서버 &amp; 클라이언트!</a><a href="#ch09-h2" class="pill pill-deep" onclick="scrollToId('ch09-h2'); return false;">🔥 2. 심화 (Deep Dive): 실무 백엔드 장애 1순위 — &#x27;타임아웃(Timeout) 미설정&#x27;!</a><a href="#ch09-h3" class="pill" onclick="scrollToId('ch09-h3'); return false;">✅ 3. 핵심 요약 &amp; 퀴즈</a></div><div class="prose"><h1>9강. TCP/IP 네트워크와 자바 소켓 프로그래밍</h1>
+<blockquote class="callout"><strong>한 줄 요약</strong>: HTTP, DB 연결(JDBC), Redis, 톰캣이 데이터를 주고받는 바닥에는 전부 <strong>TCP/IP 소켓(Socket)</strong>이 있습니다! IP·포트의 개념을 익히고, 자바 <code>ServerSocket</code>과 <code>Socket</code>으로 <strong>실제 메시지를 주고받는 에코 서버·클라이언트</strong>를 직접 만들어 봅니다.</blockquote>
+<hr/>
+<h2 id="ch09-h0">1. 네트워크 3대 핵심 개념 (10초 비유!)</h2>
+<ul><li><strong>IP 주소 (<code>127.0.0.1</code> = <code>localhost</code>)</strong>: 아파트 건물 주소 (어떤 컴퓨터인가?)</li><li><strong>포트 번호 (<code>8080</code>, <code>3306</code>)</strong>: 아파트 동·호수 (그 컴퓨터 안의 어떤 프로그램인가? — 웹 8080, MySQL 3306)</li><li><strong>TCP 3-Way Handshake</strong>: 전화 통화 연결 확인!<ol><li>클라이언트: <em>&quot;여보세요? (<code>SYN</code>)&quot;</em></li><li>서버: <em>&quot;네, 잘 들립니다! (<code>SYN-ACK</code>)&quot;</em></li><li>클라이언트: <em>&quot;그럼 이제 주문 보낼게요! (<code>ACK</code>)&quot;</em> → 연결 성립 후 데이터 유실 없이 순서대로 전달!</li></ol></li></ul>
+<hr/>
+<h2 id="ch09-h1">🧪 직접 따라 치는 실습: 한 파일에서 실행하는 TCP 에코 서버 &amp; 클라이언트!</h2>
+<blockquote class="callout">📁 파일 위치: <code>adv09/TcpEchoMain.java</code><br/>서버 스레드와 클라이언트를 한 파일에서 바로 실행해 TCP 소켓 통신을 눈으로 확인해 보세요!</blockquote>
+<div class="code-block"><div class="code-header"><span class="code-lang">Java</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code><span class="tok-keyword">package</span> adv09;
+
+<span class="tok-keyword">import</span> java.io.*;
+<span class="tok-keyword">import</span> java.net.ServerSocket;
+<span class="tok-keyword">import</span> java.net.Socket;
+
+<span class="tok-keyword">public</span> <span class="tok-keyword">class</span> TcpEchoMain {
+    <span class="tok-keyword">private</span> <span class="tok-keyword">static</span> <span class="tok-keyword">final</span> <span class="tok-keyword">int</span> PORT = <span class="tok-number">12345</span>;
+
+    <span class="tok-keyword">public</span> <span class="tok-keyword">static</span> <span class="tok-keyword">void</span> main(String[] args) <span class="tok-keyword">throws</span> Exception {
+        <span class="tok-comment">// 1. 서버 스레드 시작 (12345 포트에서 손님 접속 대기!)</span>
+        Thread serverThread = <span class="tok-keyword">new</span> Thread(() -&gt; {
+            <span class="tok-keyword">try</span> (ServerSocket serverSocket = <span class="tok-keyword">new</span> ServerSocket(PORT)) {
+                System.out.println(&quot;[서버] 포트 &quot; + PORT + &quot; 오픈! 클라이언트 접속 대기 중...&quot;);
+
+                <span class="tok-comment">// 손님이 접속(3-Way Handshake 완료)하면 전용 Socket 반환!</span>
+                <span class="tok-keyword">try</span> (Socket clientSocket = serverSocket.accept();
+                     DataInputStream in = <span class="tok-keyword">new</span> DataInputStream(clientSocket.getInputStream());
+                     DataOutputStream out = <span class="tok-keyword">new</span> DataOutputStream(clientSocket.getOutputStream())) {
+
+                    String received = in.readUTF(); <span class="tok-comment">// 클라이언트가 보낸 문자열 수신!</span>
+                    System.out.println(&quot;[서버] 수신 메시지: &quot; + received);
+
+                    out.writeUTF(&quot;Echo 응답: &quot; + received + &quot; (확인 완료!)&quot;); <span class="tok-comment">// 다시 응답 전송!</span>
+                }
+            } <span class="tok-keyword">catch</span> (IOException e) {
+                e.printStackTrace();
+            }
+        });
+        serverThread.start();
+        Thread.sleep(<span class="tok-number">200</span>); <span class="tok-comment">// 서버 포트 열릴 때까지 잠시 대기</span>
+
+        <span class="tok-comment">// 2. 클라이언트 접속 및 메시지 전송!</span>
+        <span class="tok-keyword">try</span> (Socket socket = <span class="tok-keyword">new</span> Socket(&quot;localhost&quot;, PORT);
+             DataOutputStream out = <span class="tok-keyword">new</span> DataOutputStream(socket.getOutputStream());
+             DataInputStream in = <span class="tok-keyword">new</span> DataInputStream(socket.getInputStream())) {
+
+            socket.setSoTimeout(<span class="tok-number">3000</span>); <span class="tok-comment">// ✅ 실무 필수: 3초 응답 없으면 타임아웃 예외!</span>
+            String msg = &quot;아이스 아메리카노 1잔 주문합니다!&quot;;
+            System.out.println(&quot;[클라이언트] 전송: &quot; + msg);
+            out.writeUTF(msg);
+
+            String response = in.readUTF();
+            System.out.println(&quot;[클라이언트] 수신: &quot; + response);
+        }
+        serverThread.join();
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-header"><span class="code-lang">실행 결과</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code>[서버] 포트 12345 오픈! 클라이언트 접속 대기 중...
+[클라이언트] 전송: 아이스 아메리카노 1잔 주문합니다!
+[서버] 수신 메시지: 아이스 아메리카노 1잔 주문합니다!
+[클라이언트] 수신: Echo 응답: 아이스 아메리카노 1잔 주문합니다! (확인 완료!)</code></pre></div>
+<hr/>
+<h2 id="ch09-h2" class="deep-dive-heading">🔥 2. 심화 (Deep Dive): 실무 백엔드 장애 1순위 — &#x27;타임아웃(Timeout) 미설정&#x27;!</h2>
+<ul><li><strong>연결 타임아웃(<code>connectTimeout</code>)</strong>: 상대 서버가 꺼져 있거나 방화벽에 막혔을 때 몇 초 만에 포기할지!</li><li><strong>읽기 타임아웃(<code>socket.setSoTimeout()</code> / <code>readTimeout</code>)</strong>: 연결은 됐는데 상대 서버가 장애로 응답을 안 줄 때 몇 초 만에 끊을지!</li><li><strong>💥 타임아웃을 안 걸면 벌어지는 대참사</strong>:<ul><li>외부 결제 서버가 응답을 안 주고 멈추면, 우리 톰캣 스레드 200개가 <strong>전부 영원히 응답 대기 상태에 걸려버려 우리 서비스 전체가 마비(장애 전파)</strong>됩니다!</li><li>그래서 실무에서 <code>RestClient</code>, <code>WebClient</code>, DB 커넥션을 설정할 때는 <strong>항상 <code>connectTimeout</code>(1~3초)과 <code>readTimeout</code>(3~10초)</strong>을 반드시 걸어둡니다!</li></ul></li></ul>
+<hr/>
+<h2 id="ch09-h3">✅ 3. 핵심 요약 &amp; 퀴즈</h2>
+<h3>핵심 요약</h3>
+<ol><li><strong>IP</strong>는 컴퓨터 주소, <strong>Port</strong>는 그 컴퓨터 안의 프로그램 번호다.</li><li><code>ServerSocket.accept()</code>로 클라이언트 연결을 수락하고, 반환된 <code>Socket</code>의 <code>InputStream</code>/<code>OutputStream</code>으로 데이터를 주고받는다.</li><li>실무 네트워크 통신에서는 반드시 <strong><code>try-with-resources</code> 자원 해제</strong>와 <strong>연결/읽기 타임아웃</strong>을 설정한다!</li></ol>
+<h3>퀴즈</h3>
+<ol><li><strong>Q1</strong>: <code>ServerSocket</code>과 <code>Socket</code>의 역할 차이는 무엇인가?</li><li><strong>Q2</strong>: 외부 API 호출 시 <code>readTimeout</code>을 설정하지 않으면 어떤 장애로 이어질 수 있는가?</li></ol>
+<details class="quiz-answer">
+<summary>정답 및 해설 보기</summary>
+<ol><li><code>ServerSocket</code>은 특정 포트에서 <strong>클라이언트의 접속 요청을 기다리는 문지기(대기)</strong> 역할이고, 접속이 수락(<code>accept</code>)되면 실제 데이터를 주고받는 <strong>전용 통신 통로가 <code>Socket</code></strong>입니다.</li><li>외부 서버가 응답 없이 멈췄을 때 우리 서버의 <strong>스레드 풀 스레드가 전부 대기 상태로 고갈되어 전체 서비스가 마비되는 장애 전파</strong>가 발생합니다!</li></ol>
+</details>
+<hr/></div><div class="complete-bar"><button type="button" class="done-btn" data-done-btn="ch09" onclick="toggleDone('ch09')">✓ 이 챕터 학습 완료 표시</button></div><div class="chapter-nav"><button type="button" class="nav-btn prev" onclick="goChapter('ch08')"><span class="nav-dir">← 이전 강의</span><span class="nav-title">8강 문자 인코딩과 I/O 최적화</span></button><button type="button" class="nav-btn next" onclick="goChapter('ch10')"><span class="nav-dir">다음 강의 →</span><span class="nav-title">10강 미니 HTTP 웹 서버 (WAS)</span></button></div></article><article id="sec-ch10" class="chapter" data-chapter="ch10" data-short="10강. 미니 WAS 구현"><div class="section-pills"><a href="#ch10-h0" class="pill" onclick="scrollToId('ch10-h0'); return false;">HTTP 웹 서버의 정체는 결국 &#x27;TCP 소켓 + 약속된 문자열&#x27;!</a><a href="#ch10-h1" class="pill" onclick="scrollToId('ch10-h1'); return false;">🧪 직접 따라 치는 실습: 50줄로 만드는 멀티스레드 미니 웹 서버(WAS)!</a><a href="#ch10-h2" class="pill pill-deep" onclick="scrollToId('ch10-h2'); return false;">🔥 2. 심화 (Deep Dive): 지금 만든 50줄 서버가 곧 &#x27;톰캣 + 스프링 MVC&#x27;의 원형!</a><a href="#ch10-h3" class="pill" onclick="scrollToId('ch10-h3'); return false;">✅ 3. 핵심 요약 &amp; 퀴즈</a></div><div class="prose"><h1>10강. 내 손으로 만드는 미니 HTTP 웹 서버 (WAS)</h1>
+<blockquote class="callout"><strong>한 줄 요약</strong>: 스프링 부트 안에 들어있는 거대한 <strong>톰캣(WAS)</strong>도 알고 보면 <strong><code>ServerSocket</code> + 스레드 풀(<code>ExecutorService</code>) + HTTP 규격 문자열 출력</strong>의 조합입니다! 단 50줄로 <strong>진짜 크롬/사파리 브라우저에서 접속되는 미니 웹 서버</strong>를 직접 만들어 봅시다!</blockquote>
+<hr/>
+<h2 id="ch10-h0">1. HTTP 웹 서버의 정체는 결국 &#x27;TCP 소켓 + 약속된 문자열&#x27;!</h2>
+<p>브라우저가 <code>http://localhost:8080/menu</code>에 접속하면, 실제로는 9강에서 본 TCP 소켓으로 아래와 같은 <strong>평범한 텍스트</strong>를 보냅니다!</p>
+<div class="code-block"><div class="code-header"><span class="code-lang">실행 결과</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code>GET /menu HTTP/1.1
+Host: localhost:8080</code></pre></div>
+<p>그럼 우리 서버가 TCP 소켓으로 아래 <strong>약속된 HTTP 응답 텍스트</strong>를 써서 돌려주면, 브라우저가 예쁜 웹페이지로 그려줍니다!</p>
+<div class="code-block"><div class="code-header"><span class="code-lang">실행 결과</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code>HTTP/1.1 200 OK
+Content-Type: text/html; charset=UTF-8
+
+&lt;h1&gt;☕ BeanCafe 미니 웹 서버!&lt;/h1&gt;</code></pre></div>
+<hr/>
+<h2 id="ch10-h1">🧪 직접 따라 치는 실습: 50줄로 만드는 멀티스레드 미니 웹 서버(WAS)!</h2>
+<blockquote class="callout">📁 파일 위치: <code>adv10/MiniHttpServerMain.java</code><br/>실행(▶)한 뒤, <strong>크롬/사파리 브라우저에서 <code>http://localhost:8080/menu</code>와 <code>http://localhost:8080/hello</code>에 직접 접속해 보세요!!</strong> (종료는 IntelliJ 빨간 네모 ■ 클릭)</blockquote>
+<div class="code-block"><div class="code-header"><span class="code-lang">Java</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code><span class="tok-keyword">package</span> adv10;
+
+<span class="tok-keyword">import</span> java.io.*;
+<span class="tok-keyword">import</span> java.net.ServerSocket;
+<span class="tok-keyword">import</span> java.net.Socket;
+<span class="tok-keyword">import</span> java.nio.charset.StandardCharsets;
+<span class="tok-keyword">import</span> java.util.concurrent.ExecutorService;
+<span class="tok-keyword">import</span> java.util.concurrent.Executors;
+
+<span class="tok-keyword">public</span> <span class="tok-keyword">class</span> MiniHttpServerMain {
+    <span class="tok-keyword">private</span> <span class="tok-keyword">static</span> <span class="tok-keyword">final</span> <span class="tok-keyword">int</span> PORT = <span class="tok-number">8080</span>;
+
+    <span class="tok-keyword">public</span> <span class="tok-keyword">static</span> <span class="tok-keyword">void</span> main(String[] args) <span class="tok-keyword">throws</span> IOException {
+        <span class="tok-comment">// ✅ 7강에서 배운 스레드 풀(또는 가상 스레드)로 여러 브라우저 요청을 동시 처리!</span>
+        ExecutorService es = Executors.newFixedThreadPool(<span class="tok-number">10</span>);
+
+        <span class="tok-keyword">try</span> (ServerSocket serverSocket = <span class="tok-keyword">new</span> ServerSocket(PORT)) {
+            System.out.println(&quot;🚀 미니 HTTP 웹 서버 시작! 브라우저에서 http:<span class="tok-comment">//localhost:&quot; + PORT + &quot;/menu 접속해 보세요!&quot;);</span>
+
+            <span class="tok-keyword">while</span> (<span class="tok-keyword">true</span>) {
+                Socket socket = serverSocket.accept(); <span class="tok-comment">// 손님 접속 수락!</span>
+                es.submit(() -&gt; handleRequest(socket)); <span class="tok-comment">// 스레드 풀에 요청 처리 위임!</span>
+            }
+        }
+    }
+
+    <span class="tok-keyword">private</span> <span class="tok-keyword">static</span> <span class="tok-keyword">void</span> handleRequest(Socket socket) {
+        <span class="tok-keyword">try</span> (socket;
+             BufferedReader reader = <span class="tok-keyword">new</span> BufferedReader(<span class="tok-keyword">new</span> InputStreamReader(socket.getInputStream(), StandardCharsets.UTF_8));
+             PrintWriter writer = <span class="tok-keyword">new</span> PrintWriter(socket.getOutputStream(), <span class="tok-keyword">false</span>, StandardCharsets.UTF_8)) {
+
+            <span class="tok-comment">// 1. HTTP 요청 첫 줄 읽기 (예: &quot;GET /menu HTTP/1.1&quot;)</span>
+            String requestLine = reader.readLine();
+            <span class="tok-keyword">if</span> (requestLine == <span class="tok-keyword">null</span> || requestLine.isBlank()) <span class="tok-keyword">return</span>;
+            System.out.println(&quot;[&quot; + Thread.currentThread().getName() + &quot;] 요청: &quot; + requestLine);
+
+            <span class="tok-comment">// 2. 경로(URL)에 따라 간단한 라우팅!</span>
+            String body;
+            String status = &quot;<span class="tok-number">200</span> OK&quot;;
+            <span class="tok-keyword">if</span> (requestLine.startsWith(&quot;GET /menu&quot;)) {
+                body = &quot;&lt;h1&gt;☕ BeanCafe 메뉴판&lt;/h1&gt;&lt;ul&gt;&lt;li&gt;아메리카노 - <span class="tok-number">4</span>,500원&lt;/li&gt;&lt;li&gt;카페라떼 - <span class="tok-number">5</span>,000원&lt;/li&gt;&lt;/ul&gt;&quot;;
+            } <span class="tok-keyword">else</span> <span class="tok-keyword">if</span> (requestLine.startsWith(&quot;GET /hello&quot;)) {
+                body = &quot;&lt;h1&gt;👋 안녕하세요! 내가 직접 만든 Java WAS입니다!&lt;/h1&gt;&quot;;
+            } <span class="tok-keyword">else</span> {
+                status = &quot;<span class="tok-number">404</span> Not Found&quot;;
+                body = &quot;&lt;h1&gt;<span class="tok-number">404</span> 페이지를 찾을 수 없습니다.&lt;/h1&gt;&lt;p&gt;&lt;a href=&#x27;/menu&#x27;&gt;메뉴판으로 이동&lt;/a&gt;&lt;/p&gt;&quot;;
+            }
+
+            <span class="tok-comment">// 3. HTTP 응답 규격대로 텍스트 전송!</span>
+            <span class="tok-keyword">int</span> contentLength = body.getBytes(StandardCharsets.UTF_8).length;
+            writer.println(&quot;HTTP/<span class="tok-number">1.1</span> &quot; + status);
+            writer.println(&quot;Content-Type: text/html; charset=UTF-<span class="tok-number">8</span>&quot;);
+            writer.println(&quot;Content-Length: &quot; + contentLength);
+            writer.println(); <span class="tok-comment">// 헤더와 본문을 구분하는 필수 빈 줄!</span>
+            writer.println(body);
+            writer.flush();
+        } <span class="tok-keyword">catch</span> (IOException e) {
+            System.out.println(&quot;요청 처리 오류: &quot; + e.getMessage());
+        }
+    }
+}</code></pre></div>
+<hr/>
+<h2 id="ch10-h2" class="deep-dive-heading">🔥 2. 심화 (Deep Dive): 지금 만든 50줄 서버가 곧 &#x27;톰캣 + 스프링 MVC&#x27;의 원형!</h2>
+<p>방금 작성한 코드와 스프링 중급 2강(<code>DispatcherServlet</code>)을 나란히 비교해 보세요!</p>
+<ol><li><code>ServerSocket</code> + <code>ExecutorService</code> → <strong>내장 톰캣(WAS)의 본체!</strong></li><li><code>if (requestLine.startsWith(&quot;GET /menu&quot;))</code> → <strong>스프링의 <code>HandlerMapping</code> (<code>@GetMapping(&quot;/menu&quot;)</code>)!</strong><ul><li>URL이 100개 늘어나면 <code>if/else</code>가 지옥이 되죠? 그래서 다음 <strong>11강(리플렉션 &amp; 애노테이션)</strong>을 이용해 <code>@GetMapping</code>이 붙은 메서드를 <strong>자동으로 찾아 실행</strong>하게 진화시킨 것이 바로 <strong>스프링 MVC</strong>입니다!</li></ul></li></ol>
+<hr/>
+<h2 id="ch10-h3">✅ 3. 핵심 요약 &amp; 퀴즈</h2>
+<h3>핵심 요약</h3>
+<ol><li>웹 서버(WAS)는 본질적으로 <strong><code>ServerSocket</code> + 스레드 풀 + HTTP 규격 텍스트 파싱/응답</strong>으로 이루어진 프로그램이다.</li><li>HTTP 응답에서는 헤더와 본문(Body) 사이에 <strong>반드시 빈 줄 1줄</strong>이 들어가야 브라우저가 정상적으로 해석한다.</li><li>URL이 늘어날 때마다 <code>if/else</code> 라우팅을 고치는 불편함을 해결하기 위해 <strong>리플렉션 + 애노테이션(스프링 MVC)</strong>이 탄생했다!</li></ol>
+<h3>퀴즈</h3>
+<ol><li><strong>Q1</strong>: <code>MiniHttpServerMain</code>에서 <code>es.submit(...)</code> 스레드 풀 없이 <code>while (true)</code> 안에서 바로 <code>handleRequest(socket)</code>을 호출하면 어떤 문제가 생길까?</li><li><strong>Q2</strong>: <code>Content-Length</code>를 계산할 때 <code>body.length()</code>(글자 수) 대신 <code>body.getBytes(UTF_8).length</code>(바이트 수)를 써야 하는 이유는?</li></ol>
+<details class="quiz-answer">
+<summary>정답 및 해설 보기</summary>
+<ol><li>손님 1명의 요청이 5초 걸리는 동안 <strong>다른 모든 손님이 아무 응답도 못 받고 줄 서서 멈추는(단일 스레드 블로킹)</strong> 문제가 발생합니다!</li><li>HTTP의 <code>Content-Length</code>는 글자 수가 아니라 <strong>바이트(Byte) 길이</strong> 기준이며, UTF-8에서 한글 1글자는 3바이트이므로 <code>body.length()</code>를 쓰면 한글 본문이 뒤쪽에서 잘려버립니다!</li></ol>
+</details>
+<hr/></div><div class="complete-bar"><button type="button" class="done-btn" data-done-btn="ch10" onclick="toggleDone('ch10')">✓ 이 챕터 학습 완료 표시</button></div><div class="chapter-nav"><button type="button" class="nav-btn prev" onclick="goChapter('ch09')"><span class="nav-dir">← 이전 강의</span><span class="nav-title">9강 TCP/IP 네트워크와 소켓</span></button><button type="button" class="nav-btn next" onclick="goChapter('ch11')"><span class="nav-dir">다음 강의 →</span><span class="nav-title">11강 리플렉션과 커스텀 애노테이션</span></button></div></article><article id="sec-ch11" class="chapter" data-chapter="ch11" data-short="11강. 리플렉션 &amp; 애노테이션"><div class="section-pills"><a href="#ch11-h0" class="pill" onclick="scrollToId('ch11-h0'); return false;">리플렉션(Reflection) &amp; 커스텀 애노테이션 10초 이해</a><a href="#ch11-h1" class="pill" onclick="scrollToId('ch11-h1'); return false;">🧪 직접 따라 치는 실습: 나만의 초미니 `@MyGetMapping` 스프링 라우터 만들기!</a><a href="#ch11-h2" class="pill pill-deep" onclick="scrollToId('ch11-h2'); return false;">🔥 2. 심화 (Deep Dive): 리플렉션의 위험성과 실무 주의점</a><a href="#ch11-h3" class="pill" onclick="scrollToId('ch11-h3'); return false;">✅ 3. 핵심 요약 &amp; 퀴즈</a></div><div class="prose"><h1>11강. 리플렉션(Reflection)과 커스텀 애노테이션</h1>
+<blockquote class="callout"><strong>한 줄 요약</strong>: 스프링은 도대체 어떻게 내가 <code>@GetMapping(&quot;/menu&quot;)</code>이나 <code>@Autowired</code>만 붙여놨는데 알아서 그 메서드를 찾아 실행해 줄까요? <strong>실행 중(Runtime)에 클래스 내부의 메서드·필드·애노테이션을 X-레이처럼 들여다보고 동적으로 호출하는 기술 — 리플렉션(Reflection)</strong>의 비밀을 직접 코드로 풀어봅니다!</blockquote>
+<hr/>
+<h2 id="ch11-h0">1. 리플렉션(Reflection) &amp; 커스텀 애노테이션 10초 이해</h2>
+<ul><li><strong>리플렉션</strong>: 보통은 <code>controller.menu()</code>처럼 컴파일할 때 메서드 이름을 직접 적어 호출하지만, <strong>리플렉션은 클래스 정보(<code>Class&lt;?&gt;</code>)를 통해 실행 중에 &quot;이 클래스에 무슨 메서드가 있고, 어떤 애노테이션이 붙어 있지?&quot;를 뒤져서 동적으로 <code>method.invoke(obj)</code>로 실행</strong>할 수 있습니다!</li><li><strong>커스텀 애노테이션 필수 설정 2가지</strong>:<ol><li><code>@Retention(RetentionPolicy.RUNTIME)</code>: <strong>실행 시점(Runtime)까지 애노테이션 정보를 살려둬라!</strong> <em>(이걸 안 붙이면 실행 시점에 사라져서 리플렉션이 못 읽음!)</em></li><li><code>@Target(ElementType.METHOD)</code>: 이 애노테이션은 메서드 위에만 붙일 수 있다!</li></ol></li></ul>
+<hr/>
+<h2 id="ch11-h1">🧪 직접 따라 치는 실습: 나만의 초미니 <code>@MyGetMapping</code> 스프링 라우터 만들기!</h2>
+<blockquote class="callout">📁 파일 위치: <code>adv11/MiniSpringReflectionMain.java</code><br/><code>if/else</code> 없이 <strong>커스텀 <code>@MyGetMapping</code> 애노테이션 + 리플렉션</strong>만으로 요청 URL에 맞는 메서드를 자동으로 찾아 실행해 봅시다!</blockquote>
+<div class="code-block"><div class="code-header"><span class="code-lang">Java</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code><span class="tok-keyword">package</span> adv11;
+
+<span class="tok-keyword">import</span> java.lang.annotation.*;
+<span class="tok-keyword">import</span> java.lang.reflect.Method;
+
+<span class="tok-keyword">public</span> <span class="tok-keyword">class</span> MiniSpringReflectionMain {
+
+    <span class="tok-comment">// 1. 나만의 @MyGetMapping 애노테이션 정의!</span>
+    <span class="tok-annotation">@Retention</span>(RetentionPolicy.RUNTIME) <span class="tok-comment">// ⭐ 실행 시점에도 리플렉션으로 읽을 수 있게 유지!</span>
+    <span class="tok-annotation">@Target</span>(ElementType.METHOD)         <span class="tok-comment">// 메서드 위에만 붙일 수 있음!</span>
+    <span class="tok-annotation">@interface</span> MyGetMapping {
+        String value();
+    }
+
+    <span class="tok-comment">// 2. 평범한 컨트롤러 클래스에 애노테이션 부착!</span>
+    <span class="tok-keyword">static</span> <span class="tok-keyword">class</span> CafeController {
+        <span class="tok-annotation">@MyGetMapping</span>(&quot;/menu&quot;)
+        <span class="tok-keyword">public</span> String showMenu() {
+            <span class="tok-keyword">return</span> &quot;☕ 아메리카노 <span class="tok-number">4</span>,500원 / 카페라떼 <span class="tok-number">5</span>,000원&quot;;
+        }
+
+        <span class="tok-annotation">@MyGetMapping</span>(&quot;/order&quot;)
+        <span class="tok-keyword">public</span> String orderCoffee() {
+            <span class="tok-keyword">return</span> &quot;✅ 주문이 정상 접수되었습니다!&quot;;
+        }
+    }
+
+    <span class="tok-comment">// 3. 미니 스프링 DispatcherServlet: 리플렉션으로 애노테이션을 스캔해 자동 실행!</span>
+    <span class="tok-keyword">static</span> <span class="tok-keyword">void</span> dispatch(Object controller, String requestPath) <span class="tok-keyword">throws</span> Exception {
+        Class&lt;?&gt; clazz = controller.getClass(); <span class="tok-comment">// 클래스 설계도(메타데이터) 획득!</span>
+
+        <span class="tok-keyword">for</span> (Method method : clazz.getDeclaredMethods()) {
+            <span class="tok-comment">// @MyGetMapping 애노테이션이 붙어 있는지 검사!</span>
+            <span class="tok-keyword">if</span> (method.isAnnotationPresent(MyGetMapping.<span class="tok-keyword">class</span>)) {
+                MyGetMapping mapping = method.getAnnotation(MyGetMapping.<span class="tok-keyword">class</span>);
+                <span class="tok-keyword">if</span> (mapping.value().equals(requestPath)) {
+                    <span class="tok-comment">// ⭐ 리플렉션으로 해당 메서드를 동적 호출!</span>
+                    Object result = method.invoke(controller);
+                    System.out.println(&quot;요청 [&quot; + requestPath + &quot;] -&gt; &quot; + method.getName() + &quot;() 실행 결과: &quot; + result);
+                    <span class="tok-keyword">return</span>;
+                }
+            }
+        }
+        System.out.println(&quot;요청 [&quot; + requestPath + &quot;] -&gt; <span class="tok-number">404</span> Not Found!&quot;);
+    }
+
+    <span class="tok-keyword">public</span> <span class="tok-keyword">static</span> <span class="tok-keyword">void</span> main(String[] args) <span class="tok-keyword">throws</span> Exception {
+        CafeController controller = <span class="tok-keyword">new</span> CafeController();
+
+        dispatch(controller, &quot;/menu&quot;);
+        dispatch(controller, &quot;/order&quot;);
+        dispatch(controller, &quot;/unknown&quot;);
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-header"><span class="code-lang">실행 결과</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code>요청 [/menu] -&gt; showMenu() 실행 결과: ☕ 아메리카노 4,500원 / 카페라떼 5,000원
+요청 [/order] -&gt; orderCoffee() 실행 결과: ✅ 주문이 정상 접수되었습니다!
+요청 [/unknown] -&gt; 404 Not Found!</code></pre></div>
+<blockquote class="callout">🤯 <strong>아하 모먼트!</strong>: 이제 스프링의 <code>@GetMapping</code>, <code>@Autowired</code>, <code>@PostConstruct</code>, JPA의 <code>@Entity</code>, JUnit의 <code>@Test</code>가 전부 <strong>&quot;런타임에 애노테이션을 리플렉션으로 스캔해서 실행하는 똑같은 원리&quot;</strong>라는 게 100% 보이시죠!!</blockquote>
+<hr/>
+<h2 id="ch11-h2" class="deep-dive-heading">🔥 2. 심화 (Deep Dive): 리플렉션의 위험성과 실무 주의점</h2>
+<p>리플렉션은 프레임워크·라이브러리를 만들 때는 최고의 마법이지만, <strong>일반 비즈니스 로직에서는 함부로 쓰면 안 됩니다!</strong></p>
+<ol><li><strong>컴파일 타임 타입 체크 무력화</strong>: 메서드 이름을 문자열로 호출(<code>getMethod(&quot;showMenu&quot;)</code>)하므로, 메서드 이름을 바꾸면 컴파일 에러가 안 나고 <strong>실행 중에 <code>NoSuchMethodException</code> 장애가 터집니다!</strong></li><li><strong>캡슐화 파괴</strong>: <code>field.setAccessible(true)</code>를 쓰면 <code>private</code> 필드까지 강제로 뚫고 수정할 수 있어 객체 지향 원칙이 깨집니다.</li><li><strong>성능 오버헤드</strong>: 일반 메서드 호출보다 느립니다. (그래서 스프링도 서버가 켜질 때 딱 1번만 리플렉션으로 스캔해 캐싱해 두고, 실제 요청 처리 때는 빠르게 실행합니다!)</li></ol>
+<hr/>
+<h2 id="ch11-h3">✅ 3. 핵심 요약 &amp; 퀴즈</h2>
+<h3>핵심 요약</h3>
+<ol><li><strong>리플렉션</strong>은 런타임에 클래스의 메서드·필드·애노테이션 정보를 조회하고 동적으로 실행하는 기술이다.</li><li>커스텀 애노테이션을 리플렉션으로 읽으려면 반드시 <strong><code>@Retention(RetentionPolicy.RUNTIME)</code></strong>을 붙여야 한다.</li><li>리플렉션은 스프링·JPA·JUnit 같은 <strong>프레임워크·공통 인프라</strong>에서만 제한적으로 사용하고, 일반 비즈니스 코드는 정적 타입 호출을 유지한다!</li></ol>
+<h3>퀴즈</h3>
+<ol><li><strong>Q1</strong>: 커스텀 애노테이션에 <code>@Retention(RetentionPolicy.RUNTIME)</code>을 깜빡 안 붙이면 리플렉션(<code>isAnnotationPresent</code>)으로 조회했을 때 어떤 결과가 나올까?</li><li><strong>Q2</strong>: JPA <code>@Entity</code>나 Jackson JSON 변환기가 <code>private</code> 필드에 값을 채워 넣을 수 있는 원리는?</li></ol>
+<details class="quiz-answer">
+<summary>정답 및 해설 보기</summary>
+<ol><li><strong><code>false</code>가 나옵니다!</strong> <code>@Retention</code> 기본값은 <code>CLASS</code>라서 컴파일된 파일에는 남지만 JVM 런타임에는 로딩되지 않아 리플렉션이 볼 수 없습니다!</li><li>리플렉션의 <strong><code>Field.setAccessible(true)</code></strong> 기능을 사용해 런타임에 <code>private</code> 접근 제어를 우회해 값을 주입하기 때문입니다.</li></ol>
+</details>
+<hr/></div><div class="complete-bar"><button type="button" class="done-btn" data-done-btn="ch11" onclick="toggleDone('ch11')">✓ 이 챕터 학습 완료 표시</button></div><div class="chapter-nav"><button type="button" class="nav-btn prev" onclick="goChapter('ch10')"><span class="nav-dir">← 이전 강의</span><span class="nav-title">10강 미니 HTTP 웹 서버 (WAS)</span></button><button type="button" class="nav-btn next" onclick="goChapter('ch12')"><span class="nav-dir">다음 강의 →</span><span class="nav-title">부록 동시성 종합 실습 &amp; 면접 Q&amp;A 15선</span></button></div></article><article id="sec-ch12" class="chapter" data-chapter="ch12" data-short="부록. 실습 &amp; 면접"><div class="section-pills"><a href="#ch12-h0" class="pill" onclick="scrollToId('ch12-h0'); return false;">🛠️ 종합 실습: 선착순 한정판 텀블러 10개에 100명이 동시 클릭! (`ReentrantLock` vs `AtomicInteger`)</a><a href="#ch12-h1" class="pill" onclick="scrollToId('ch12-h1'); return false;">자바 고급 기술 면접 핵심 Q&amp;A 15선</a><a href="#ch12-h2" class="pill" onclick="scrollToId('ch12-h2'); return false;">🎓 자바 3단계 완주! 이제 스프링 트랙으로 쭉 이어가세요!</a></div><div class="prose"><h1>부록. 동시성 종합 실습 &amp; 자바 고급 면접 Q&amp;A 15선</h1>
+<blockquote class="callout"><strong>대단합니다!! 🎉</strong> 이제 <strong>자바 기본(OOP) → 자바 중급(API·예외·제네릭·컬렉션·스트림) → 자바 고급(멀티스레드·동시성·I/O·네트워크·미니 WAS·리플렉션)</strong>까지 <strong>자바 전체 로드맵을 완주</strong>하셨습니다!</blockquote>
+<hr/>
+<h2 id="ch12-h0">1. 🛠️ 종합 실습: 선착순 한정판 텀블러 10개에 100명이 동시 클릭! (<code>ReentrantLock</code> vs <code>AtomicInteger</code>)</h2>
+<p>실무 백엔드에서 가장 유명한 <strong>&quot;선착순 재고 차감 동시성 문제&quot;</strong>를 스레드 풀(<code>ExecutorService</code>)로 100명이 동시에 클릭하는 상황을 재현해 확인해 보세요!</p>
+<div class="code-block"><div class="code-header"><span class="code-lang">Java</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code><span class="tok-keyword">package</span> adv12;
+
+<span class="tok-keyword">import</span> java.util.concurrent.CountDownLatch;
+<span class="tok-keyword">import</span> java.util.concurrent.ExecutorService;
+<span class="tok-keyword">import</span> java.util.concurrent.Executors;
+<span class="tok-keyword">import</span> java.util.concurrent.atomic.AtomicInteger;
+
+<span class="tok-keyword">public</span> <span class="tok-keyword">class</span> LimitedStockMain {
+
+    <span class="tok-keyword">static</span> <span class="tok-keyword">class</span> StockService {
+        <span class="tok-keyword">private</span> <span class="tok-keyword">final</span> AtomicInteger stock = <span class="tok-keyword">new</span> AtomicInteger(<span class="tok-number">10</span>); <span class="tok-comment">// 한정판 재고 10개!</span>
+
+        <span class="tok-keyword">public</span> <span class="tok-keyword">boolean</span> buy() {
+            <span class="tok-comment">// ✅ CAS 루프: 재고가 1 이상일 때만 원자적으로 1 차감! (음수 재고 0%!)</span>
+            <span class="tok-keyword">while</span> (<span class="tok-keyword">true</span>) {
+                <span class="tok-keyword">int</span> current = stock.get();
+                <span class="tok-keyword">if</span> (current &lt;= <span class="tok-number">0</span>) {
+                    <span class="tok-keyword">return</span> <span class="tok-keyword">false</span>; <span class="tok-comment">// 품절!</span>
+                }
+                <span class="tok-keyword">if</span> (stock.compareAndSet(current, current - <span class="tok-number">1</span>)) {
+                    <span class="tok-keyword">return</span> <span class="tok-keyword">true</span>;  <span class="tok-comment">// 구매 성공!</span>
+                }
+            }
+        }
+
+        <span class="tok-keyword">public</span> <span class="tok-keyword">int</span> getRemaining() {
+            <span class="tok-keyword">return</span> stock.get();
+        }
+    }
+
+    <span class="tok-keyword">public</span> <span class="tok-keyword">static</span> <span class="tok-keyword">void</span> main(String[] args) <span class="tok-keyword">throws</span> InterruptedException {
+        StockService stockService = <span class="tok-keyword">new</span> StockService();
+        <span class="tok-keyword">int</span> users = <span class="tok-number">100</span>;
+        AtomicInteger successCount = <span class="tok-keyword">new</span> AtomicInteger(<span class="tok-number">0</span>);
+        CountDownLatch latch = <span class="tok-keyword">new</span> CountDownLatch(users); <span class="tok-comment">// 100명 전부 끝날 때까지 대기!</span>
+
+        <span class="tok-keyword">try</span> (ExecutorService es = Executors.newVirtualThreadPerTaskExecutor()) {
+            <span class="tok-keyword">for</span> (<span class="tok-keyword">int</span> i = <span class="tok-number">0</span>; i &lt; users; i++) {
+                es.submit(() -&gt; {
+                    <span class="tok-keyword">try</span> {
+                        <span class="tok-keyword">if</span> (stockService.buy()) {
+                            successCount.incrementAndGet();
+                        }
+                    } <span class="tok-keyword">finally</span> {
+                        latch.countDown();
+                    }
+                });
+            }
+            latch.await();
+        }
+
+        System.out.println(&quot;동시 요청자 수 = &quot; + users + &quot;명&quot;);
+        System.out.println(&quot;구매 성공자 수 = &quot; + successCount.get() + &quot;명 (정확히 10명!)&quot;);
+        System.out.println(&quot;남은 재고      = &quot; + stockService.getRemaining() + &quot;개 (음수 없음!)&quot;);
+    }
+}</code></pre></div>
+<div class="code-block"><div class="code-header"><span class="code-lang">실행 결과</span><button type="button" class="copy-btn" onclick="copyCode(this)">복사</button></div><pre><code>동시 요청자 수 = 100명
+구매 성공자 수 = 10명 (정확히 10명!)
+남은 재고      = 0개 (음수 없음!)</code></pre></div>
+<hr/>
+<h2 id="ch12-h1">2. 자바 고급 기술 면접 핵심 Q&amp;A 15선</h2>
+<h3>Q1. 프로세스와 스레드의 메모리 공유 차이는?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: 프로세스는 OS로부터 독립된 메모리 공간을 할당받지만, 같은 프로세스 안의 스레드들은 <strong>힙(Heap)과 메서드 영역을 공유</strong>하고 <strong>스택(Stack) 영역만 각자 독립적으로</strong> 사용합니다.</blockquote>
+<h3>Q2. <code>thread.start()</code>와 <code>thread.run()</code>의 차이는?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: <code>start()</code>는 OS/JVM에 새 스레드와 독립 스택 생성을 요청한 뒤 그 새 스레드에서 <code>run()</code>을 실행하지만, <code>run()</code>을 직접 호출하면 새 스레드가 생성되지 않고 현재 호출한 스레드에서 일반 메서드처럼 실행됩니다.</blockquote>
+<h3>Q3. <code>volatile</code> 키워드는 무엇을 해결하고, 무엇을 해결하지 못하나요?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: CPU 코어별 캐시 때문에 생기는 <strong>메모리 가시성 문제</strong>와 명령어 재배치를 해결해 항상 메인 메모리에서 최신 값을 읽고 쓰게 합니다. 하지만 <code>count++</code> 같은 읽기-수정-쓰기 <strong>복합 연산의 원자성</strong>은 보장하지 못합니다.</blockquote>
+<h3>Q4. <code>synchronized</code>와 <code>ReentrantLock</code>의 차이점은?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: <code>synchronized</code>는 블록 종료 시 락을 자동 해제해 간편하지만 무한 대기·인터럽트 불가·공정성 설정 불가라는 한계가 있습니다. <code>ReentrantLock</code>은 <code>tryLock()</code>(타임아웃/즉시 포기), 인터럽트 응답, 공정성 설정, 다중 <code>Condition</code> 대기실 분리를 지원하며 반드시 <code>finally</code>에서 <code>unlock()</code>해야 합니다.</blockquote>
+<h3>Q5. 데드락(Deadlock)이 발생하는 이유와 가장 실용적인 예방 방법은?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: 두 개 이상의 스레드가 서로 상대방이 쥔 락을 기다리며 영원히 대기하는 상태입니다. 여러 락을 잡아야 할 때 <strong>모든 스레드가 항상 동일한 순서(예: 리소스 ID 오름차순)</strong>로 락을 획득하도록 강제하거나 <code>tryLock(timeout)</code>을 사용하면 예방할 수 있습니다.</blockquote>
+<h3>Q6. CAS(Compare-And-Swap)와 <code>AtomicInteger</code>의 동작 원리는?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: 락을 걸지 않고 CPU 하드웨어의 원자적 명령어를 사용해 <strong>&quot;현재 메모리 값이 예상 값과 일치할 때만 새 값으로 교체&quot;</strong>하고, 실패 시 성공할 때까지 재시도합니다. 단순 카운터·상태 전환 같은 초단기 연산에서 Lock보다 훨씬 빠릅니다.</blockquote>
+<h3>Q7. <code>HashMap</code>, <code>Collections.synchronizedMap</code>, <code>ConcurrentHashMap</code>의 차이는?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: <code>HashMap</code>은 스레드 불안전해 멀티스레드에서 데이터가 유실/파괴됩니다. <code>synchronizedMap</code>은 전체 Map에 단일 락을 걸어 동시성 병목이 큽니다. <strong><code>ConcurrentHashMap</code></strong>은 읽기에는 락을 걸지 않고 쓰기 시 <strong>버킷 단위 분할 락 + CAS</strong>를 사용해 안전성과 높은 동시 처리량을 모두 잡습니다.</blockquote>
+<h3>Q8. <code>CopyOnWriteArrayList</code>는 언제 사용해야 하나요?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: 쓰기(<code>add</code>/<code>remove</code>)가 발생할 때마다 내부 배열 전체를 새로 복사하므로 쓰기가 잦으면 매우 느리지만, 읽기는 락 없이 초고속으로 안전하게 동작합니다. 따라서 <strong>구독자 목록, 설정 화이트리스트처럼 읽기가 99%이고 수정이 극히 드문 경우</strong>에 최적입니다.</blockquote>
+<h3>Q9. 실무에서 <code>Executors.newFixedThreadPool()</code>을 그대로 쓸 때 주의해야 할 점은?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: 내부 작업 대기열(<code>LinkedBlockingQueue</code>)의 최대 크기가 무한대(<code>Integer.MAX_VALUE</code>)여서, 갑작스러운 트래픽 폭주 시 대기열에 작업이 무한정 쌓여 <code>OutOfMemoryError</code>로 서버가 죽을 수 있습니다. 운영에서는 큐 크기를 제한한 <code>ThreadPoolExecutor</code>를 직접 구성하는 것이 안전합니다.</blockquote>
+<h3>Q10. Java 21 가상 스레드(Virtual Thread)는 기존 스레드와 무엇이 다른가요?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: 기존 플랫폼 스레드는 OS 스레드와 1:1 매핑되어 무겁지만, 가상 스레드는 JVM이 관리하는 초경량 스레드(M:N 매핑)입니다. DB나 네트워크 같은 블로킹 I/O 대기를 만나면 OS 캐리어 스레드에서 자동으로 언마운트(Unmount)되어 다른 가상 스레드에 CPU를 양보하므로, 메모리 부담 없이 수만 개의 동시 I/O 요청을 처리할 수 있습니다.</blockquote>
+<h3>Q11. <code>BufferedInputStream</code>이 일반 <code>FileInputStream</code>보다 100배 빠른 이유는?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: 1바이트씩 읽으면 매 바이트마다 OS 시스템 콜과 디스크 I/O가 발생하지만, 버퍼 스트림은 한 번의 시스템 콜로 8KB(기본값)씩 메모리에 한꺼번에 퍼 올려두고 메모리에서 읽어 시스템 콜 호출 횟수를 수천 분의 1로 줄이기 때문입니다.</blockquote>
+<h3>Q12. 대용량 파일(수 GB)을 읽을 때 <code>Files.readAllLines()</code> 대신 무엇을 써야 하나요?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: <code>readAllLines()</code>는 파일 전체를 힙 메모리에 올려 <code>OutOfMemoryError</code>를 유발하므로, 한 줄씩 지연 스트리밍하는 <strong><code>Files.lines(path)</code></strong> (<code>try-with-resources</code>로 닫기!) 또는 <strong><code>BufferedReader.readLine()</code></strong>을 사용해야 합니다.</blockquote>
+<h3>Q13. 실무 네트워크 통신에서 Connect Timeout과 Read Timeout이 필수인 이유는?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: 외부 서버 장애나 네트워크 단절 시 타임아웃이 없으면 스레드가 영원히 대기 상태에 묶여 스레드 풀이 고갈되고, 결과적으로 외부 장애가 우리 서비스 전체 마비로 번지는 <strong>장애 전파(Cascading Failure)</strong>가 발생하기 때문입니다.</blockquote>
+<h3>Q14. 리플렉션(Reflection)은 스프링에서 어떻게 활용되며, 일반 비즈니스 코드에서 피해야 하는 이유는?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: 스프링은 <code>@Component</code>, <code>@Autowired</code>, <code>@GetMapping</code> 등을 런타임에 스캔해 빈을 생성하고 의존성을 주입·라우팅하는 데 리플렉션을 활용합니다. 하지만 컴파일 타임 타입 안전성이 깨지고 <code>private</code> 캡슐화를 우회하며 성능 오버헤드가 있으므로, 일반 비즈니스 로직에서는 사용하지 않습니다.</blockquote>
+<h3>Q15. 커스텀 애노테이션을 런타임 리플렉션으로 읽으려면 반드시 붙여야 하는 메타 애노테이션은?</h3>
+<blockquote class="callout"><strong>모범 답안</strong>: <strong><code>@Retention(RetentionPolicy.RUNTIME)</code></strong>입니다. 기본값은 <code>CLASS</code>라서 붙이지 않으면 JVM 실행 시점에 애노테이션 정보가 유지되지 않습니다.</blockquote>
+<hr/>
+<h2 id="ch12-h2">🎓 자바 3단계 완주! 이제 스프링 트랙으로 쭉 이어가세요!</h2>
+<ul><li>🌱 <strong><a href="https://juim21.github.io/spring-core-lecture/" target="_blank" rel="noopener">스프링 기본편 (핵심 원리)</a></strong></li><li>🚀 <strong><a href="https://juim21.github.io/spring-intermediate-lecture/" target="_blank" rel="noopener">스프링 실전 중급편 (MVC · JPA · 트랜잭션)</a></strong></li><li>🏠 <strong><a href="https://juim21.github.io/" target="_blank" rel="noopener">DevStudy 메인 학습 포털</a></strong></li></ul></div><div class="complete-bar"><button type="button" class="done-btn" data-done-btn="ch12" onclick="toggleDone('ch12')">✓ 이 챕터 학습 완료 표시</button></div><div class="chapter-nav"><button type="button" class="nav-btn prev" onclick="goChapter('ch11')"><span class="nav-dir">← 이전 강의</span><span class="nav-title">11강 리플렉션과 커스텀 애노테이션</span></button><a class="nav-btn next" href="https://juim21.github.io/spring-core-lecture/"><span class="nav-dir">🌱 다음 코스 →</span><span class="nav-title">스프링 기본편 보러가기</span></a></div></article>
+  </main>
+
+  <button type="button" class="fab-top" id="fabTop" onclick="window.scrollTo({top:0, behavior:'smooth'})" aria-label="맨 위로">↑</button>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const SEARCH_INDEX = [{"id": "intro", "badge": "🏠", "title": "강의 소개 & 로드맵", "text": "⚡ 실전 자바 고급편 멀티스레드 · 동시성 · I/O · 네트워크 · 리플렉션 인프런 백엔드 로드맵의 「실전 자바 - 고급 1편 & 2편」 핵심 내용을 모두 담아, 어렵게 느껴지는 멀티스레드·동시성·네트워크 소켓·미니 웹 서버 WAS ·리플렉션 을 쉬운 비유와 생략 없는 100% 실행 가능 Java 21 코드 로 정복하는 고급 강의 노트입니다. --- 🎯 이 강의를 끝내면 보이는 세상 1. 멀티스레드와 동시성 : 톰캣이 요청을 동시에 처리하는 원리, volatile · synchronized · ReentrantLock · AtomicInteger CAS · ConcurrentHashMap · 스레드 풀 · Java 21 가상 스레드까지 완벽히 이해합니다. 2. I/O · 네트워크 · 미니 WAS : 파일 버퍼 최적화, TCP 소켓 통신을 거쳐 직접 브라우저로 접속되는 미니 웹 서버 WAS 를 40줄로 구현해 봅니다. 3. 리플렉션 & 애노테이션 : 스프링의 @Autowired , @GetMapping , @ComponentScan 이 내부적으로 어떻게 마법을 부리는지 코드로 직접 확인합니다! --- 🗺️ 전체 커리큘럼 & 학습 로드맵 챕터 제목 핵심 키워드 🔥 심화 Deep Dive 키워드 :--- :--- :--- :--- 1강 프로세스와 스레드 ./01-thread-basics.md Runnable , start vs run , join , interrupt 컨텍스트 스위칭 비용, 스레드 6가지 상태 2강 volatile 과 메모리 가시성 ./02-volatile-and-jmm.md CPU 캐시 vs 메인 메모리, volatile JMM happens-before , volatile 이 원자성을 못 지키는 이유 3강 synchronized 와 임계 영역 ./03-synchronized.md 동시 출금 Race Condition, 모니터 락 락 범위 최소화, 데드락 Deadlock 예방 4강 ReentrantLock & BlockingQueue ./04-lock-and-blocking-queue.md tryLock , 생산자-소비자, ArrayBlockingQueue wait/notify 의 한계 → Condition & BlockingQueue 5강 CAS와 AtomicInteger ./05-cas-and-atomic.md Compare-And-Swap, 락 프리, AtomicInteger CAS 스핀 락 동작 원리, Lock vs CAS 선택 기준 6강 동시성 컬렉션 ./06-concurrent-collections.md ConcurrentHashMap , CopyOnWriteArrayList 버킷 분할 락, synchronizedMap 과 성능 차이 7강 스레드 풀 · Future · 가상 스레드 ./07-executor-and-virtual-thread.md ExecutorService , Callable / Future , CompletableFuture Java 21 Virtual Threads 원리와 주의점 8강 문자 인코딩과 I/O 최적화 ./08-encoding-and-io.md UTF-8, BufferedInputStream , Files 유틸 시스템 콜 비용과 1바이트 읽기 vs 버퍼 읽기 100배 차이 9강 TCP/IP와 자바 소켓 프로그래밍 ./09-network-and-socket.md IP/Port, TCP 3-Way Handshake, ServerSocket 소켓 try-with-resources 와 setSoTimeout 필수 이유 10강 미니 HTTP 웹 서버 WAS 만들기 ./10-mini-http-server.md HTTP 요청 파싱, 멀티스레드 미니 WAS 미니 WAS → 톰캣 → 스프링 DispatcherServlet 진화 11강 리플렉션과 커스텀 애노테이션 ./11-reflection-and-annotation.md Class<? , getDeclaredMethods , @Retention 리플렉션 성능/보안 주의, 스프링 DI·MVC 내부 원리 부록 종합 실습 & 고급 면접 Q&A ./12-practice-and-interview.md 동시성 선착순 재고 차감 3종 대결 자바 고급 동시성·I/O·네트워크·리플렉션 면접 15선 --- 🛠️ 실습 환경 - Java 21 LTS 필수! 7강 가상 스레드 Virtual Threads 가 Java 21 정식 기능입니다! - 기존 프로젝트에 adv01 ~ adv11 패키지를 만들거나 새 순수 Java 21 프로젝트 java-adv-study 를 만들어 main 으로 바로 실행하세요!"}, {"id": "ch01", "badge": "1강", "title": "프로세스와 스레드", "text": "1강. 프로세스와 스레드 생성 · 생명주기 한 줄 요약 : 프로세스 는 실행 중인 프로그램 카페 가게 1개 , 스레드 는 그 안에서 실제로 코드를 실행하는 일꾼 직원 여러 명 입니다! 스레드를 만들고 제어하는 핵심 메서드 start , join , interrupt 를 익힙니다. --- 1. 프로세스 Process vs 스레드 Thread ☕ 일상 비유: 카페 가게와 직원들 - 프로세스 : 독립된 카페 건물 1채 운영체제로부터 메모리 공간을 따로 받음 — 서로 침범 불가 - 스레드 : 그 카페 안에서 일하는 직원 여러 명! - 공유하는 공간 : 주방 힙 영역 과 레시피 벽 메서드 영역 을 같이 씀 → 그래서 2~3강의 동시성 문제가 생김! - 따로 쓰는 공간 : 각 직원의 개인 작업대 스택 영역 는 스레드마다 독립적으로 가짐! --- 2. 스레드 생성 정석: Runnable + start ⚠️ run 직접 호출 금지! - Thread 를 직접 상속 extends Thread 하기보다 Runnable 인터페이스를 구현 또는 람다 해 new Thread runnable 에 넘기는 것이 정석입니다! 자바는 단일 상속만 가능하므로! - ⚠️ 절대 주의 : thread.run 을 직접 부르면 새 스레드가 안 생기고 그냥 main 스레드가 실행해 버립니다! 반드시 thread.start 를 호출해야 새 스레드 스택이 만들어집니다! 스레드 제어 핵심 메서드 3개 1. Thread.sleep 1000 : 현재 스레드를 1초 동안 재움 TIMED WAITING . 2. t.join : main 스레드가 작업 스레드 t 가 끝날 때까지 기다림! join 없으면 계산 끝나기도 전에 main 이 먼저 종료! 3. t.interrupt : 자고 sleep 있는 스레드를 즉시 깨워서 작업 중단 신호 를 보냄! --- 🧪 직접 따라 치는 실습: 두 스레드로 1~100 합계 나눠 계산하고 join 으로 합치기 📁 파일 위치: adv01/ThreadBasicMain.java --- 🔥 3. 심화 Deep Dive : 컨텍스트 스위칭 비용 & 스레드 6가지 상태 3-1. 스레드는 많으면 무조건 빠를까? 컨텍스트 스위칭! - CPU 코어가 8개인데 스레드를 1,000개 만들면, OS가 0.001초마다 스레드를 번갈아 교체 Context Switching 하느라 진짜 일보다 작업대 정리·교체 시간 이 더 커져 오히려 느려집니다! - 실무 공식 : - CPU 집중 작업 암호화/영상 인코딩 : CPU 코어 수 + 1 개가 최적 - I/O 대기 작업 DB/외부 API 호출 : 대기 시간이 기므로 코어 수보다 훨씬 많은 스레드 또는 7강의 가상 스레드 가 유리! 3-2. 스레드 6가지 상태 Thread.State NEW 생성 → RUNNABLE 실행 중/대기 ↔ TIMED WAITING sleep / WAITING join / BLOCKED 락 대기 → TERMINATED 종료 --- ✅ 4. 핵심 요약 & 퀴즈 핵심 요약 1. 프로세스는 독립된 메모리, 스레드는 힙/메서드 영역은 공유하고 스택 영역만 각자 사용 한다. 2. 스레드 실행은 반드시 run 이 아니라 start 를 호출한다. 3. 다른 스레드가 끝날 때까지 결과를 기다릴 때는 join 을 사용한다. 퀴즈 1. Q1 : t1.start 대신 t1.run 을 호출하면 어떤 일이 벌어지는가? 2. Q2 : 데몬 스레드 t.setDaemon true 는 일반 사용자 스레드가 모두 종료되면 어떻게 되는가? <details <summary 정답 및 해설 보기</summary 1. 새 스레드가 생성되지 않고, 현재 코드를 실행 중인 main 스레드가 그냥 일반 메서드처럼 run 을 실행 합니다. 2. 데몬 스레드는 보조 역할 예: GC, 자동 저장 이므로, 모든 사용자 스레드가 끝나면 데몬 스레드 작업이 남았더라도 JVM이 즉시 종료 됩니다! </details --- 👉 다음 강의: 2강. volatile 과 메모리 가시성 JMM ./02-volatile-and-jmm.md"}, {"id": "ch02", "badge": "2강", "title": "volatile과 메모리 가시성", "text": "2강. volatile 과 메모리 가시성 자바 메모리 모델 한 줄 요약 : 멀티스레드에서 한 스레드가 바꾼 변수 값을 다른 스레드가 영원히 못 보고 무한 루프에 빠지는 현상 을 메모리 가시성 문제 라고 합니다! volatile 한 단어로 CPU 캐시 대신 메인 메모리 RAM 에서 직접 최신 값을 읽고 쓰게 해결합니다. --- 1. 메모리 가시성 Memory Visibility 문제가 왜 터질까? 🏫 일상 비유: 개인 메모장 CPU 캐시 vs 공용 칠판 메인 메모리 RAM 컴퓨터 CPU 코어는 메인 메모리 RAM 까지 매번 다녀오면 느리기 때문에, 각 코어 옆에 초고속 개인 메모장 CPU 캐시 메모리 을 두고 변수 값을 복사해 둡니다! - main 스레드가 runFlag = false 로 바꿨는데 자기 메모장 캐시 에만 적고 칠판 RAM 에 바로 안 옮겼거나, - work 스레드가 자기 메모장 캐시 에 적어둔 옛날 값 true 만 계속 보면서 while runFlag 루프를 영원히 빠져나오지 못합니다! ✅ 해결책: volatile 키워드! - volatile 을 붙이면: \"캐시 메모장 쓰지 말고, 쓸 때도 읽을 때도 무조건 공용 칠판 메인 메모리 RAM 에 직접 접근해! \" 라고 CPU에게 강제합니다! --- 🧪 직접 따라 치는 실습: volatile 없을 때 무한 대기 vs 있을 때 즉시 종료 📁 파일 위치: adv02/VolatileMain.java 먼저 volatile 을 붙인 상태 로 실행해 1초 뒤 깔끔하게 끝나는 걸 본 뒤, volatile 단어를 잠깐 지우고 다시 실행해 보세요! 무한 루프에 빠지면 IntelliJ 빨간 네모 정지 버튼 ■ 으로 끄세요! --- 🔥 3. 심화 Deep Dive : JMM happens-before 와 volatile 이 못 지키는 것! 3-1. volatile 의 숨은 힘: 자바 메모리 모델 JMM happens-before - 스레드 A가 volatile 변수에 쓰기 Write 직전에 수정한 다른 일반 변수들의 값 도, 스레드 B가 그 volatile 변수를 읽는 Read 순간 함께 최신 값으로 보이게 보장해 줍니다! 컴파일러/CPU의 명령어 순서 재배치도 금지! 3-2. ⚠️ 치명적 주의: volatile 은 count++ 동시성 원자성 은 못 지킨다! - count++ 는 한 줄 같지만 실제로는 ① 읽기 count → ② 더하기 +1 → ③ 쓰기 count = 3단계입니다! - 두 스레드가 동시에 칠판에서 0 을 읽고 각자 1 로 덮어쓰면, 2번 더했는데 결과가 1 이 됩니다! - 공식 : - 단순 1개 스레드 쓰기 + 다른 스레드 읽기 종료 플래그 등 → volatile 로 충분! - 여러 스레드가 동시에 읽고 수정 count++ , 계좌 출금 → 3강 synchronized / 5강 AtomicInteger 필수! --- ✅ 4. 핵심 요약 & 퀴즈 핵심 요약 1. 멀티코어 환경에서는 CPU 캐시 때문에 한 스레드의 변경이 다른 스레드에 안 보이는 메모리 가시성 문제 가 발생한다. 2. volatile 은 캐시를 건너뛰고 항상 메인 메모리 RAM 에서 최신 값을 읽고 쓰게 보장한다. 3. volatile 은 가시성만 보장할 뿐 count++ 같은 복합 연산의 원자성은 보장하지 못한다. 퀴즈 1. Q1 O/X : volatile int count = 0; 에 10개 스레드가 동시에 count++ 를 1,000번씩 실행하면 무조건 10000 이 된다. 2. Q2 : volatile 을 모든 변수에 다 붙이면 좋지 않을까? 왜 꼭 필요한 공유 변수에만 붙일까? <details <summary 정답 및 해설 보기</summary 1. X : count++ 는 읽기→더하기→쓰기의 3단계 복합 연산이므로 volatile 만으로는 동시성 유실이 발생합니다! 2. CPU 고속 캐시를 포기하고 매번 상대적으로 느린 메인 메모리 RAM 에 직접 접근 해야 하므로 성능이 떨어지기 때문입니다. </details --- 👉 다음 강의: 3강. 동기화 synchronized 와 임계 영역 ./03-synchronized.md"}, {"id": "ch03", "badge": "3강", "title": "synchronized와 임계 영역", "text": "3강. 동기화 synchronized 와 임계 영역 한 줄 요약 : 잔액 1,000원짜리 계좌에서 두 스레드가 동시에 800원씩 출금하면, 둘 다 통과해서 잔액이 -600원 이 되는 대참사가 터집니다! 한 번에 딱 한 스레드만 들어갈 수 있는 '화장실 열쇠 모니터 락 ' 를 걸어주는 키워드가 synchronized 입니다. --- 1. 동시성 장애 Race Condition 와 임계 영역 Critical Section 🚽 일상 비유: 공용 화장실 열쇠 Monitor Lock - 임계 영역 Critical Section : 여러 스레드가 동시에 들어가면 데이터가 망가지는 위험 구역 예: 잔액 확인 → 출금 차감 . - 모니터 락 Monitor Lock : 자바의 모든 객체 인스턴스 는 자기만의 보이지 않는 자물쇠 열쇠 1개 를 기본으로 갖고 태어납니다! - synchronized 메서드/블록 에 들어가려면 그 객체의 열쇠를 먼저 획득 해야 하고, 다른 스레드는 열쇠가 반납될 때까지 문 앞에서 BLOCKED 상태로 줄 서서 기다립니다! - 보너스: synchronized 는 락 획득·반납 시 자동으로 메모리 가시성 volatile 효과 까지 함께 해결해 줍니다! --- 🧪 직접 따라 치는 실습: 동시 출금 마이너스 통장 사고 재현 → synchronized 해결 📁 파일 위치: adv03/BankSyncMain.java --- 🔥 2. 심화 Deep Dive : 락 범위 최소화 & 데드락 Deadlock 주의! 2-1. 메서드 전체 대신 '진짜 위험한 줄'만 synchronized this 로 감싸라! - 출금 전에 2초 걸리는 영수증 로그 출력이나 외부 API 준비 작업까지 synchronized 메서드 안에 통째로 넣으면, 그 2초 동안 다른 모든 스레드가 줄 서서 멈춥니다! - 성능 최적화 : 꼭 보호해야 할 공유 변수 접근 구역 임계 영역 만 synchronized this { ... } 코드 블록 으로 최소한만 감싸는 것이 실무 정석입니다! 2-2. ☠️ 데드락 Deadlock, 교착 상태 이란? - 스레드 A는 열쇠 1번 을 쥐고 열쇠 2번 을 기다리고, 스레드 B는 열쇠 2번 을 쥐고 열쇠 1번 을 기다리면 둘 다 영원히 멈춰 서버가 얼어붙습니다! - 예방 공식 : 여러 락을 잡아야 할 때는 모든 스레드가 항상 똑같은 순서 예: 계좌 ID가 작은 것 → 큰 것 로 락을 획득하게 통일하세요! --- ✅ 3. 핵심 요약 & 퀴즈 핵심 요약 1. 여러 스레드가 공유 자원을 동시에 수정할 때 생기는 위험 구역을 임계 영역 이라 한다. 2. synchronized 는 객체의 모니터 락을 이용해 한 번에 딱 하나의 스레드만 진입하도록 보장한다. 3. 동시 처리 성능을 높이려면 synchronized 임계 영역 범위를 꼭 필요한 최소 줄로만 좁혀야 한다. 퀴즈 1. Q1 O/X : 지역 변수 메서드 안에서 선언한 int temp = 0; 도 여러 스레드가 공유하므로 synchronized 로 보호해야 한다. 2. Q2 : synchronized 로 보호된 임계 영역 안에 balance 변수가 있을 때, volatile 도 추가로 붙여야 메모리 가시성이 보장될까? <details <summary 정답 및 해설 보기</summary 1. X : 지역 변수는 각 스레드만의 독립된 스택 영역 에 따로 생기므로 절대 공유되지 않습니다! 2. 아니요! synchronized 락을 얻고 반납하는 시점에 JVM이 자동으로 메인 메모리와 동기화하므로 volatile 을 따로 붙이지 않아도 가시성이 보장됩니다! </details --- 👉 다음 강의: 4강. ReentrantLock 과 생산자-소비자 BlockingQueue ./04-lock-and-blocking-queue.md"}, {"id": "ch04", "badge": "4강", "title": "ReentrantLock & BlockingQueue", "text": "4강. ReentrantLock 과 생산자-소비자 BlockingQueue 한 줄 요약 : synchronized 는 \"열쇠 나올 때까지 무한정 기다려야 하는\" 한계가 있습니다! 타임아웃·취소가 가능한 고급 자물쇠 ReentrantLock 과, 실무에서 생산자-소비자 문제를 단 몇 줄로 해결하는 BlockingQueue 를 마스터합니다. --- 1. synchronized 의 2가지 한계 → ReentrantLock 으로 해결! 비교 항목 synchronized ReentrantLock ⭐ :--- :--- :--- 대기 시간 제한 ❌ 열쇠 나올 때까지 무한 대기 interrupt 도 안 먹힘! ✅ tryLock 1, TimeUnit.SECONDS — 1초 기다려보고 안 되면 포기 가능! 공정성 줄 서기 ❌ 운 좋은 스레드가 새치기 가능 ✅ new ReentrantLock true — 먼저 온 순서대로 공정하게 획득! 열쇠 반납 블록 끝나면 자동 반납 ⚠️ 반드시 try { ... } finally { lock.unlock ; } 수동 반납! --- 2. 생산자-소비자 문제와 구원투수: BlockingQueue 🍣 일상 비유: 회전초밥 레일 최대 3접시 - 생산자 요리사 스레드 : 초밥을 만들어 레일 Queue 에 올림. 레일이 꽉 차면 3접시 빈 자리 날 때까지 알아서 대기! - 소비자 손님 스레드 : 레일에서 초밥을 꺼내 먹음. 레일이 비어 있으면 0접시 새 초밥 올라올 때까지 알아서 대기! 옛날엔 이걸 wait / notify 로 100줄씩 어렵게 짰지만, 현대 자바에서는 ArrayBlockingQueue 하나만 쓰면 스레드 안전 + 가득 참/비어 있음 자동 대기가 단 1줄로 끝납니다! --- 🧪 직접 따라 치는 실습: ArrayBlockingQueue 로 카페 주문 대기열 만들기 📁 파일 위치: adv04/BlockingQueueMain.java --- 🔥 3. 심화 Deep Dive : 왜 wait / notify 대신 BlockingQueue 를 쓸까? - 옛날 Object.wait / notify 는 생산자 대기실과 소비자 대기실이 1개로 합쳐져 있었습니다! - 그래서 생산자가 소비자를 깨우려고 notify 를 불렀는데, 엉뚱하게 또 다른 생산자가 깨어나서 바로 다시 잠드는 비효율 스레드 기아 현상 이 발생했습니다! - ReentrantLock 의 Condition 은 대기실을 producerCond / consumerCond 두 방으로 분리 해, 생산자는 정확히 소비자만, 소비자는 정확히 생산자만 깨웁니다! - 그리고 우리가 방금 쓴 ArrayBlockingQueue 내부가 바로 ReentrantLock + 2개의 Condition 으로 완벽하게 구현 되어 있기 때문에, 실무에서는 직접 구현하지 말고 BlockingQueue 를 가져다 쓰면 됩니다! --- ✅ 4. 핵심 요약 & 퀴즈 핵심 요약 1. ReentrantLock 은 tryLock 대기 포기/타임아웃 과 공정성 옵션을 제공하며, 반드시 finally { lock.unlock ; } 으로 반납한다. 2. 생산자-소비자 문제는 실무에서 BlockingQueue ArrayBlockingQueue , LinkedBlockingQueue 의 put / take 로 깔끔하게 해결한다. 퀴즈 1. Q1 : ReentrantLock 을 사용할 때 lock.unlock 을 finally 블록 안에 넣지 않으면 어떤 치명적 사고가 발생하는가? 2. Q2 : BlockingQueue 가 가득 찬 상태에서 생산자가 put 을 호출하면 에러가 날까, 대기할까? <details <summary 정답 및 해설 보기</summary 1. 임계 영역 실행 중 예외가 발생했을 때 락이 영원히 반납되지 않아, 이후 들어오는 모든 스레드가 영구 대기 서비스 마비 상태에 빠집니다! 2. 에러가 나지 않고, 소비자가 요소를 꺼내 빈 공간이 생길 때까지 스레드가 자동으로 대기 WAITING 합니다! 즉시 false 를 받고 싶으면 offer 를 사용합니다. </details --- 👉 다음 강의: 5강. CAS Compare-And-Swap 와 원자적 연산 AtomicInteger ./05-cas-and-atomic.md"}, {"id": "ch05", "badge": "5강", "title": "CAS와 AtomicInteger", "text": "5강. CAS Compare-And-Swap 와 원자적 연산 AtomicInteger 한 줄 요약 : 숫자 1 더하자고 count++ 매번 무거운 화장실 자물쇠 synchronized , Lock 를 걸고 풀면 아깝습니다! CPU 하드웨어 명령어로 락 없이 한 방에 값을 안전하게 바꾸는 CAS 기술 과 자바의 AtomicInteger 를 배웁니다! --- 1. CAS Compare-And-Swap 10초 이해! 🏷️ 일상 비유: \"가격표가 아직 100원이면 101원으로 바꿔!\" - 락 Lock 방식 비관적 : \"충돌 날지 모르니까 무조건 문부터 잠그고 synchronized 작업할래!\" - CAS 방식 낙관적 / 락-프리 : 문 안 잠그고 일단 값을 읽은 뒤, CPU에게 딱 한 번에 묻습니다: \"현재 메모리 값이 내가 아까 본 0 과 아직 똑같다면 Compare 1 로 바꿔줘 Swap ! 만약 그새 딴 놈이 바꿨으면 실패 false 알려줘, 내가 다시 읽어서 재시도할게!\" - CPU 하드웨어 자체가 이 \"비교+교체\"를 절대 중간에 끼어들 수 없는 단 하나의 원자적 Atomic 연산 으로 처리해 주므로, 락을 걸지 않고도 초고속으로 완벽한 동시성 을 보장합니다! --- 🧪 직접 따라 치는 실습: 일반 int vs synchronized vs AtomicInteger 10만 번 동시 증가 대결! 📁 파일 위치: adv05/AtomicMain.java --- 🔥 2. 심화 Deep Dive : CAS는 만능일까? 락 vs CAS 선택 기준! - CAS는 충돌이 나면 성공할 때까지 while 루프를 돌며 CPU를 계속 쓰는 스핀 대기 Spin-wait 방식입니다. - 따라서 실무 선택 기준이 아주 명확합니다 : - ⭐ CAS AtomicInteger , AtomicLong , AtomicReference : 숫자 증가/감소, 상태 플래그 전환처럼 나노초 만에 끝나는 초단기 연산 → 락보다 훨씬 빠름! - 🔒 락 synchronized / ReentrantLock : DB 조회, 파일 쓰기, 여러 객체를 함께 수정하는 시간이 좀 걸리는 복잡한 비즈니스 작업 → 스레드를 재워두는 락 방식이 CPU 낭비 없이 훨씬 유리! --- ✅ 3. 핵심 요약 & 퀴즈 핵심 요약 1. CAS 는 락을 걸지 않고 CPU 원자 명령어로 \"예상 값과 같으면 새 값으로 교체\" 를 수행한다. 2. 단순 카운터, 시퀀스 ID 발급 AtomicLong 에는 synchronized 대신 AtomicInteger / AtomicLong 이 실무 표준이다! 퀴즈 1. Q1 : 1초씩 걸리는 외부 결제 API 호출 로직을 CAS 스핀 루프로 감싸면 어떤 문제가 생길까? 2. Q2 : AtomicInteger 에서 현재 값을 1 증가시키고 증가된 값을 반환하는 대표 메서드는? <details <summary 정답 및 해설 보기</summary 1. 기다리는 다른 스레드들이 잠들지 않고 1초 내내 while 루프를 미친 듯이 돌며 CPU 사용률을 100%까지 태워버리는 Busy Waiting 문제가 발생합니다! 오래 걸리는 작업은 반드시 Lock을 써야 합니다. 2. incrementAndGet 입니다. 반대로 현재 값을 먼저 반환하고 1 증가시키는 건 getAndIncrement ! </details --- 👉 다음 강의: 6강. 동시성 컬렉션 ConcurrentHashMap & 친구들 ./06-concurrent-collections.md"}, {"id": "ch06", "badge": "6강", "title": "동시성 컬렉션", "text": "6강. 동시성 컬렉션 ConcurrentHashMap 한 줄 요약 : 평범한 ArrayList , HashMap , HashSet 은 멀티스레드에서 동시에 add / put 하면 데이터가 증발하거나 에러가 터집니다! 분할 락과 CAS로 안전성과 속도 두 마리 토끼를 잡은 동시성 컬렉션 을 익힙니다. --- 1. 일반 컬렉션 vs synchronized 래퍼 vs 동시성 컬렉션 🏪 일상 비유: 대형 마트 계산대 - 일반 HashMap : 계산대 규칙 없음 → 손님 2명이 동시에 같은 칸에 물건을 넣다가 데이터 증발 & 배열 깨짐! 💥 - Collections.synchronizedMap : 마트 입구 문 자체를 잠가서 한 번에 손님 1명만 입장! 안전하지만 100명 몰리면 극심한 병목! 🐢 - ConcurrentHashMap ⭐ : 계산대 버킷 마다 따로따로 작은 자물쇠 + CAS 를 걸어, 서로 다른 키를 다루는 손님 100명이 동시에 쌩쌩 통과! ⚡ --- 🧪 직접 따라 치는 실습: HashMap 동시성 파괴 재현 vs ConcurrentHashMap 완벽 방어 📁 파일 위치: adv06/ConcurrentMapMain.java --- 🔥 2. 심화 Deep Dive : 실무 동시성 컬렉션 선택 치트시트 & 주의점! 일반 컬렉션 멀티스레드 대안 ⭐ 특징 :--- :--- :--- HashMap ConcurrentHashMap 버킷별 CAS + 세밀한 락 읽기는 락 없음! — 실무 1순위! HashSet ConcurrentHashMap.newKeySet ConcurrentHashMap 기반의 스레드 안전 Set ArrayList CopyOnWriteArrayList 읽기가 99%이고 쓰기가 극히 드물 때 쓸 때마다 배열 전체 복사 → 읽기는 락 없이 초고속! ArrayDeque ConcurrentLinkedQueue / BlockingQueue 스레드 안전 대기열 4강 참고! ⚠️ ConcurrentHashMap 쓸 때도 조심할 복합 연산! if !map.containsKey k map.put k, v ; 처럼 2줄로 나누면 그 틈에 다른 스레드가 끼어들 수 있습니다! 반드시 원자적 메서드인 map.putIfAbsent k, v 또는 map.compute k, key, oldVal - ... 한 줄로 처리하세요! --- ✅ 3. 핵심 요약 & 퀴즈 핵심 요약 1. 멀티스레드 환경에서 공유 Map 은 무조건 ConcurrentHashMap 을 사용한다. 2. ConcurrentHashMap 은 전체 락이 아니라 버킷 단위 분할 락 + CAS 로 높은 동시 처리량을 보장한다. 3. 조회 후 수정 같은 2단계 연산은 compute / putIfAbsent 같은 원자적 메서드를 쓴다. 퀴즈 1. Q1 : CopyOnWriteArrayList 는 읽기가 많을 때 유리할까, 쓰기 add 가 초당 10만 번씩 일어날 때 유리할까? 2. Q2 : ConcurrentHashMap 에 null Key나 null Value를 put 할 수 있을까? <details <summary 정답 및 해설 보기</summary 1. 읽기가 압도적으로 많고 쓰기가 드물 때 유리합니다! 쓸 때마다 내부 배열 전체를 새로 복사하기 때문에 쓰기가 잦으면 성능이 크게 떨어집니다. 2. 불가능합니다 NullPointerException 발생 ! 멀티스레드에서 get key 가 null 을 반환했을 때 \"키가 없는 건지, 값이 원래 null 인 건지\" 모호해지는 동시성 버그를 막기 위해 의도적으로 null 을 금지합니다. </details --- 👉 다음 강의: 7강. 스레드 풀 ExecutorService , Future & Java 21 가상 스레드 ./07-executor-and-virtual-thread.md"}, {"id": "ch07", "badge": "7강", "title": "스레드 풀 · Future · 가상 스레드", "text": "7강. 스레드 풀 ExecutorService , Future & Java 21 가상 스레드 한 줄 요약 : 요청이 올 때마다 new Thread 를 만들면 스레드 생성 비용 메모리 1MB + OS 호출 때문에 서버가 뻗습니다! 미리 스레드를 뽑아 재사용하는 ExecutorService 스레드 풀 와 Java 21의 혁명적인 '가상 스레드 Virtual Threads ' 를 직접 체험합니다! --- 1. 스레드 풀 ExecutorService 과 Callable / Future 🚕 일상 비유: 택시 회사 스레드 풀 와 주문 영수증 Future - ExecutorService 스레드 풀 : 손님 올 때마다 자동차 공장에서 택시를 새로 뽑지 않고, 미리 택시 10대를 대기시켜 두고 풀 손님 태우고 돌아오면 다음 손님을 태움! - Callable<T : Runnable 과 똑같지만 결과값 T 을 return 할 수 있고 체크 예외도 던질 수 있음! - Future<T : 작업을 맡기자마자 바로 돌려받는 '주문 영수증 교환권 ' ! 나중에 future.get 을 부르면 완성된 결과물을 꺼내 줍니다! 아직 안 끝났으면 끝날 때까지 대기 --- 🧪 직접 따라 치는 실습: 스레드 풀 병렬 호출 Future & Java 21 가상 스레드 체험! 📁 파일 위치: adv07/ExecutorAndVirtualThreadMain.java 🤯 충격적인 결과 : 일반 OS 스레드 1,000개를 만들면 메모리가 1GB 가까이 들지만, Java 21 가상 스레드 1,000개는 단 몇 MB 메모리로 0.5초 만에 1,000개 I/O 대기를 한 번에 끝내버립니다! --- 🔥 2. 심화 Deep Dive : Java 21 가상 스레드 원리 & 실무 ThreadPoolExecutor 주의점 2-1. 가상 스레드 Virtual Thread 는 어떻게 수만 개를 띄워도 가벼울까? - 기존 플랫폼 스레드 : 자바 스레드 1개 = OS 커널 스레드 1개 1:1 매핑, 무거움 . DB 응답 기다리는 동안 OS 스레드가 멍하니 놀음! - Java 21 가상 스레드 : JVM이 직접 관리하는 초경량 스레드 메모리 수 KB! . 가상 스레드가 sleep 이나 DB/네트워크 I/O 대기를 만나면 OS 캐리어 스레드에서 잠시 내려와서 Unmount 다른 가상 스레드에게 CPU를 양보 합니다! - 스프링 부트 3.2+ 적용법 : application.yml 에 spring.threads.virtual.enabled: true 딱 한 줄! - 주의: Java 21~23에서는 가상 스레드 안에서 오래 걸리는 synchronized 블록을 잡으면 캐리어 스레드에 고정되는 Pinning 이슈가 있어 ReentrantLock 사용이 권장됩니다. Java 24에서 Pinning도 해결! 2-2. 실무 스레드 풀 생성 주의 Executors.newFixedThreadPool 의 함정! - Executors.newFixedThreadPool 10 의 내부 작업 대기열 LinkedBlockingQueue 크기가 무한대 Integer.MAX VALUE 입니다! - 트래픽이 폭발하면 대기열에 작업이 수백만 개 쌓이다가 OutOfMemoryError 로 서버가 죽을 수 있습니다! - 그래서 실무 운영 서버에서는 대기열 크기를 명시적으로 제한한 new ThreadPoolExecutor core, max, keepAlive, unit, new ArrayBlockingQueue< 100 또는 스프링의 ThreadPoolTaskExecutor 를 사용합니다. --- ✅ 3. 핵심 요약 & 퀴즈 핵심 요약 1. 실무에서는 new Thread 대신 스레드를 재사용하는 ExecutorService 스레드 풀 를 사용한다. 2. 결과값이 필요한 비동기 작업은 Callable + Future 또는 비동기 체이닝 CompletableFuture 를 쓴다. 3. Java 21 가상 스레드 는 I/O 대기 작업에서 초경량으로 수만 개의 동시 요청을 처리할 수 있다. 퀴즈 1. Q1 : Future<String f1 = es.submit ... ; f1.get ; Future<String f2 = es.submit ... ; f2.get ; 처럼 작성하면 1초짜리 작업 2개가 총 몇 초 걸릴까? 2. Q2 : Runnable 과 Callable 의 가장 큰 차이점 2가지는? <details <summary 정답 및 해설 보기</summary 1. 2초! f1.get 을 바로 호출해서 첫 번째 작업이 끝날 때까지 기다린 뒤에야 f2 를 제출했기 때문에 직렬 실행이 됩니다! 먼저 submit 을 다 던져두고, 나중에 get 을 모아서 호출 해야 병렬 실행 1초 이 됩니다! 2. Callable 은 ① 반환값 T 을 돌려줄 수 있고, ② 체크 예외 throws Exception 를 메서드 밖으로 던질 수 있습니다. </details --- 👉 다음 강의: 8강. 문자 인코딩과 자바 I/O 스트림 최적화 ./08-encoding-and-io.md"}, {"id": "ch08", "badge": "8강", "title": "문자 인코딩과 I/O 최적화", "text": "8강. 문자 인코딩과 자바 I/O 스트림 최적화 한 줄 요약 : 한글이 ??? 로 깨지는 이유 UTF-8 vs EUC-KR 와, 파일을 1바이트씩 읽을 때보다 버퍼 BufferedStream 로 한 번에 퍼 올릴 때 100배 빨라지는 원리 , 그리고 실무에서 가장 편한 Files 유틸리티 를 익힙니다! --- 1. 문자 인코딩: 무조건 UTF-8 하나로 통일하라! 컴퓨터는 글자를 모르고 오직 숫자 바이트: 0 과 1 만 압니다. 글자를 숫자로 바꾸는 사전이 문자 집합 Charset 입니다! - ASCII : 영어/숫자만 1바이트 128개 표현. - EUC-KR / MS949 : 옛날 윈도우 한국어 전용 한글 2바이트 — 외국어·이모지 못 씀! - UTF-8 ⭐ 전 세계 현대 표준 : 영어 1바이트, 한글 3바이트 , 이모지 4바이트! Java 18+부터는 기본 문자셋이 아예 UTF-8로 고정되었습니다! - 글자가 깨지는 이유 : UTF-8 3바이트 로 저장한 한글을 EUC-KR 2바이트 사전으로 읽으려니까 바이트가 어긋나서 뷁??? 처럼 깨지는 것! --- 2. 왜 1바이트씩 읽으면 느리고, 버퍼 Buffered 는 100배 빠를까? 🪣 일상 비유: 우물에서 물 퍼 오기 - 1바이트씩 읽기 FileInputStream.read : 티스푼 으로 우물 디스크 에 100만 번 왕복해서 물 1L 퍼 오기! 디스크/OS 시스템 콜을 100만 번 호출 → 극도로 느림! - 버퍼 읽기 BufferedInputStream — 기본 8KB : 큰 양동이 8,192바이트 로 딱 125번만 왕복해서 물 1L 퍼 오기! 약 100배 이상 빠름! --- 🧪 직접 따라 치는 실습: 버퍼 유무 속도 비교 & 모던 Files API 1줄 파일 읽기/쓰기 📁 파일 위치: adv08/IoPerfMain.java --- 🔥 3. 심화 Deep Dive : I/O 스트림의 데코레이터 패턴 & 대용량 파일 주의! 1. I/O의 객체 지향 설계 데코레이터 패턴 : - new BufferedReader new InputStreamReader new FileInputStream file , UTF 8 처럼 기본 스트림을 보조 스트림 버퍼링, 문자 변환 으로 양파 껍질처럼 감싸 기능을 조합하는 구조가 바로 데코레이터 패턴 입니다! 2. 대용량 파일 예: 10GB 로그 주의 : - Files.readString 이나 Files.readAllLines 는 파일 전체를 한 번에 힙 메모리에 올리므로 대용량 파일에서 OutOfMemoryError 가 터집니다! - 수백 MB 이상 대용량 파일은 Files.lines path 스트림으로 1줄씩 읽기 나 BufferedReader.readLine 으로 스트리밍 처리하세요! --- ✅ 4. 핵심 요약 & 퀴즈 핵심 요약 1. 문자 인코딩은 전 세계 표준인 StandardCharsets.UTF 8 로 통일한다 한글 3바이트 . 2. 디스크 I/O는 시스템 콜 비용이 크므로 반드시 버퍼 BufferedInputStream / BufferedReader 를 사용한다. 3. 소형 텍스트 파일 읽기/쓰기는 Java 11+의 Files.readString / Files.writeString 이 가장 깔끔하다. 퀴즈 1. Q1 : \"한글\" 2글자를 UTF-8 로 인코딩하면 총 몇 바이트가 될까? 2. Q2 : 5GB짜리 서버 로그 파일을 분석할 때 Files.readAllLines 대신 Files.lines 를 써야 하는 이유는? <details <summary 정답 및 해설 보기</summary 1. 6바이트! UTF-8 에서 한글 1글자는 3바이트입니다. 2. readAllLines 는 5GB 전체를 힙 메모리에 한꺼번에 올려 OutOfMemoryError 가 발생하지만, Files.lines 는 한 줄씩 스트림으로 읽어 메모리를 거의 쓰지 않습니다! 단, try Stream<String lines = Files.lines path 로 반드시 닫아주세요! </details --- 👉 다음 강의: 9강. TCP/IP 네트워크와 자바 소켓 프로그래밍 ./09-network-and-socket.md"}, {"id": "ch09", "badge": "9강", "title": "TCP/IP 네트워크와 소켓", "text": "9강. TCP/IP 네트워크와 자바 소켓 프로그래밍 한 줄 요약 : HTTP, DB 연결 JDBC , Redis, 톰캣이 데이터를 주고받는 바닥에는 전부 TCP/IP 소켓 Socket 이 있습니다! IP·포트의 개념을 익히고, 자바 ServerSocket 과 Socket 으로 실제 메시지를 주고받는 에코 서버·클라이언트 를 직접 만들어 봅니다. --- 1. 네트워크 3대 핵심 개념 10초 비유! - IP 주소 127.0.0.1 = localhost : 아파트 건물 주소 어떤 컴퓨터인가? - 포트 번호 8080 , 3306 : 아파트 동·호수 그 컴퓨터 안의 어떤 프로그램인가? — 웹 8080, MySQL 3306 - TCP 3-Way Handshake : 전화 통화 연결 확인! 1. 클라이언트: \"여보세요? SYN \" 2. 서버: \"네, 잘 들립니다! SYN-ACK \" 3. 클라이언트: \"그럼 이제 주문 보낼게요! ACK \" → 연결 성립 후 데이터 유실 없이 순서대로 전달! --- 🧪 직접 따라 치는 실습: 한 파일에서 실행하는 TCP 에코 서버 & 클라이언트! 📁 파일 위치: adv09/TcpEchoMain.java 서버 스레드와 클라이언트를 한 파일에서 바로 실행해 TCP 소켓 통신을 눈으로 확인해 보세요! --- 🔥 2. 심화 Deep Dive : 실무 백엔드 장애 1순위 — '타임아웃 Timeout 미설정'! - 연결 타임아웃 connectTimeout : 상대 서버가 꺼져 있거나 방화벽에 막혔을 때 몇 초 만에 포기할지! - 읽기 타임아웃 socket.setSoTimeout / readTimeout : 연결은 됐는데 상대 서버가 장애로 응답을 안 줄 때 몇 초 만에 끊을지! - 💥 타임아웃을 안 걸면 벌어지는 대참사 : - 외부 결제 서버가 응답을 안 주고 멈추면, 우리 톰캣 스레드 200개가 전부 영원히 응답 대기 상태에 걸려버려 우리 서비스 전체가 마비 장애 전파 됩니다! - 그래서 실무에서 RestClient , WebClient , DB 커넥션을 설정할 때는 항상 connectTimeout 1~3초 과 readTimeout 3~10초 을 반드시 걸어둡니다! --- ✅ 3. 핵심 요약 & 퀴즈 핵심 요약 1. IP 는 컴퓨터 주소, Port 는 그 컴퓨터 안의 프로그램 번호다. 2. ServerSocket.accept 로 클라이언트 연결을 수락하고, 반환된 Socket 의 InputStream / OutputStream 으로 데이터를 주고받는다. 3. 실무 네트워크 통신에서는 반드시 try-with-resources 자원 해제 와 연결/읽기 타임아웃 을 설정한다! 퀴즈 1. Q1 : ServerSocket 과 Socket 의 역할 차이는 무엇인가? 2. Q2 : 외부 API 호출 시 readTimeout 을 설정하지 않으면 어떤 장애로 이어질 수 있는가? <details <summary 정답 및 해설 보기</summary 1. ServerSocket 은 특정 포트에서 클라이언트의 접속 요청을 기다리는 문지기 대기 역할이고, 접속이 수락 accept 되면 실제 데이터를 주고받는 전용 통신 통로가 Socket 입니다. 2. 외부 서버가 응답 없이 멈췄을 때 우리 서버의 스레드 풀 스레드가 전부 대기 상태로 고갈되어 전체 서비스가 마비되는 장애 전파 가 발생합니다! </details --- 👉 다음 강의: 10강. 내 손으로 만드는 미니 HTTP 웹 서버 WAS ./10-mini-http-server.md"}, {"id": "ch10", "badge": "10강", "title": "미니 HTTP 웹 서버 (WAS)", "text": "10강. 내 손으로 만드는 미니 HTTP 웹 서버 WAS 한 줄 요약 : 스프링 부트 안에 들어있는 거대한 톰캣 WAS 도 알고 보면 ServerSocket + 스레드 풀 ExecutorService + HTTP 규격 문자열 출력 의 조합입니다! 단 50줄로 진짜 크롬/사파리 브라우저에서 접속되는 미니 웹 서버 를 직접 만들어 봅시다! --- 1. HTTP 웹 서버의 정체는 결국 'TCP 소켓 + 약속된 문자열'! 브라우저가 http://localhost:8080/menu 에 접속하면, 실제로는 9강에서 본 TCP 소켓으로 아래와 같은 평범한 텍스트 를 보냅니다! 그럼 우리 서버가 TCP 소켓으로 아래 약속된 HTTP 응답 텍스트 를 써서 돌려주면, 브라우저가 예쁜 웹페이지로 그려줍니다! --- 🧪 직접 따라 치는 실습: 50줄로 만드는 멀티스레드 미니 웹 서버 WAS ! 📁 파일 위치: adv10/MiniHttpServerMain.java 실행 ▶ 한 뒤, 크롬/사파리 브라우저에서 http://localhost:8080/menu 와 http://localhost:8080/hello 에 직접 접속해 보세요!! 종료는 IntelliJ 빨간 네모 ■ 클릭 --- 🔥 2. 심화 Deep Dive : 지금 만든 50줄 서버가 곧 '톰캣 + 스프링 MVC'의 원형! 방금 작성한 코드와 스프링 중급 2강 DispatcherServlet 을 나란히 비교해 보세요! 1. ServerSocket + ExecutorService → 내장 톰캣 WAS 의 본체! 2. if requestLine.startsWith \"GET /menu\" → 스프링의 HandlerMapping @GetMapping \"/menu\" ! - URL이 100개 늘어나면 if/else 가 지옥이 되죠? 그래서 다음 11강 리플렉션 & 애노테이션 을 이용해 @GetMapping 이 붙은 메서드를 자동으로 찾아 실행 하게 진화시킨 것이 바로 스프링 MVC 입니다! --- ✅ 3. 핵심 요약 & 퀴즈 핵심 요약 1. 웹 서버 WAS 는 본질적으로 ServerSocket + 스레드 풀 + HTTP 규격 텍스트 파싱/응답 으로 이루어진 프로그램이다. 2. HTTP 응답에서는 헤더와 본문 Body 사이에 반드시 빈 줄 1줄 이 들어가야 브라우저가 정상적으로 해석한다. 3. URL이 늘어날 때마다 if/else 라우팅을 고치는 불편함을 해결하기 위해 리플렉션 + 애노테이션 스프링 MVC 이 탄생했다! 퀴즈 1. Q1 : MiniHttpServerMain 에서 es.submit ... 스레드 풀 없이 while true 안에서 바로 handleRequest socket 을 호출하면 어떤 문제가 생길까? 2. Q2 : Content-Length 를 계산할 때 body.length 글자 수 대신 body.getBytes UTF 8 .length 바이트 수 를 써야 하는 이유는? <details <summary 정답 및 해설 보기</summary 1. 손님 1명의 요청이 5초 걸리는 동안 다른 모든 손님이 아무 응답도 못 받고 줄 서서 멈추는 단일 스레드 블로킹 문제가 발생합니다! 2. HTTP의 Content-Length 는 글자 수가 아니라 바이트 Byte 길이 기준이며, UTF-8에서 한글 1글자는 3바이트이므로 body.length 를 쓰면 한글 본문이 뒤쪽에서 잘려버립니다! </details --- 👉 다음 강의: 11강. 리플렉션 Reflection 과 커스텀 애노테이션 ./11-reflection-and-annotation.md"}, {"id": "ch11", "badge": "11강", "title": "리플렉션과 커스텀 애노테이션", "text": "11강. 리플렉션 Reflection 과 커스텀 애노테이션 한 줄 요약 : 스프링은 도대체 어떻게 내가 @GetMapping \"/menu\" 이나 @Autowired 만 붙여놨는데 알아서 그 메서드를 찾아 실행해 줄까요? 실행 중 Runtime 에 클래스 내부의 메서드·필드·애노테이션을 X-레이처럼 들여다보고 동적으로 호출하는 기술 — 리플렉션 Reflection 의 비밀을 직접 코드로 풀어봅니다! --- 1. 리플렉션 Reflection & 커스텀 애노테이션 10초 이해 - 리플렉션 : 보통은 controller.menu 처럼 컴파일할 때 메서드 이름을 직접 적어 호출하지만, 리플렉션은 클래스 정보 Class<? 를 통해 실행 중에 \"이 클래스에 무슨 메서드가 있고, 어떤 애노테이션이 붙어 있지?\"를 뒤져서 동적으로 method.invoke obj 로 실행 할 수 있습니다! - 커스텀 애노테이션 필수 설정 2가지 : 1. @Retention RetentionPolicy.RUNTIME : 실행 시점 Runtime 까지 애노테이션 정보를 살려둬라! 이걸 안 붙이면 실행 시점에 사라져서 리플렉션이 못 읽음! 2. @Target ElementType.METHOD : 이 애노테이션은 메서드 위에만 붙일 수 있다! --- 🧪 직접 따라 치는 실습: 나만의 초미니 @MyGetMapping 스프링 라우터 만들기! 📁 파일 위치: adv11/MiniSpringReflectionMain.java if/else 없이 커스텀 @MyGetMapping 애노테이션 + 리플렉션 만으로 요청 URL에 맞는 메서드를 자동으로 찾아 실행해 봅시다! 🤯 아하 모먼트! : 이제 스프링의 @GetMapping , @Autowired , @PostConstruct , JPA의 @Entity , JUnit의 @Test 가 전부 \"런타임에 애노테이션을 리플렉션으로 스캔해서 실행하는 똑같은 원리\" 라는 게 100% 보이시죠!! --- 🔥 2. 심화 Deep Dive : 리플렉션의 위험성과 실무 주의점 리플렉션은 프레임워크·라이브러리를 만들 때는 최고의 마법이지만, 일반 비즈니스 로직에서는 함부로 쓰면 안 됩니다! 1. 컴파일 타임 타입 체크 무력화 : 메서드 이름을 문자열로 호출 getMethod \"showMenu\" 하므로, 메서드 이름을 바꾸면 컴파일 에러가 안 나고 실행 중에 NoSuchMethodException 장애가 터집니다! 2. 캡슐화 파괴 : field.setAccessible true 를 쓰면 private 필드까지 강제로 뚫고 수정할 수 있어 객체 지향 원칙이 깨집니다. 3. 성능 오버헤드 : 일반 메서드 호출보다 느립니다. 그래서 스프링도 서버가 켜질 때 딱 1번만 리플렉션으로 스캔해 캐싱해 두고, 실제 요청 처리 때는 빠르게 실행합니다! --- ✅ 3. 핵심 요약 & 퀴즈 핵심 요약 1. 리플렉션 은 런타임에 클래스의 메서드·필드·애노테이션 정보를 조회하고 동적으로 실행하는 기술이다. 2. 커스텀 애노테이션을 리플렉션으로 읽으려면 반드시 @Retention RetentionPolicy.RUNTIME 을 붙여야 한다. 3. 리플렉션은 스프링·JPA·JUnit 같은 프레임워크·공통 인프라 에서만 제한적으로 사용하고, 일반 비즈니스 코드는 정적 타입 호출을 유지한다! 퀴즈 1. Q1 : 커스텀 애노테이션에 @Retention RetentionPolicy.RUNTIME 을 깜빡 안 붙이면 리플렉션 isAnnotationPresent 으로 조회했을 때 어떤 결과가 나올까? 2. Q2 : JPA @Entity 나 Jackson JSON 변환기가 private 필드에 값을 채워 넣을 수 있는 원리는? <details <summary 정답 및 해설 보기</summary 1. false 가 나옵니다! @Retention 기본값은 CLASS 라서 컴파일된 파일에는 남지만 JVM 런타임에는 로딩되지 않아 리플렉션이 볼 수 없습니다! 2. 리플렉션의 Field.setAccessible true 기능을 사용해 런타임에 private 접근 제어를 우회해 값을 주입하기 때문입니다. </details --- 👉 마지막 부록: 부록. 동시성 종합 실습 & 자바 고급 면접 Q&A 15선 ./12-practice-and-interview.md"}, {"id": "ch12", "badge": "부록", "title": "동시성 종합 실습 & 면접 Q&A 15선", "text": "부록. 동시성 종합 실습 & 자바 고급 면접 Q&A 15선 대단합니다!! 🎉 이제 자바 기본 OOP → 자바 중급 API·예외·제네릭·컬렉션·스트림 → 자바 고급 멀티스레드·동시성·I/O·네트워크·미니 WAS·리플렉션 까지 자바 전체 로드맵을 완주 하셨습니다! --- 1. 🛠️ 종합 실습: 선착순 한정판 텀블러 10개에 100명이 동시 클릭! ReentrantLock vs AtomicInteger 실무 백엔드에서 가장 유명한 \"선착순 재고 차감 동시성 문제\" 를 스레드 풀 ExecutorService 로 100명이 동시에 클릭하는 상황을 재현해 확인해 보세요! --- 2. 자바 고급 기술 면접 핵심 Q&A 15선 Q1. 프로세스와 스레드의 메모리 공유 차이는? 모범 답안 : 프로세스는 OS로부터 독립된 메모리 공간을 할당받지만, 같은 프로세스 안의 스레드들은 힙 Heap 과 메서드 영역을 공유 하고 스택 Stack 영역만 각자 독립적으로 사용합니다. Q2. thread.start 와 thread.run 의 차이는? 모범 답안 : start 는 OS/JVM에 새 스레드와 독립 스택 생성을 요청한 뒤 그 새 스레드에서 run 을 실행하지만, run 을 직접 호출하면 새 스레드가 생성되지 않고 현재 호출한 스레드에서 일반 메서드처럼 실행됩니다. Q3. volatile 키워드는 무엇을 해결하고, 무엇을 해결하지 못하나요? 모범 답안 : CPU 코어별 캐시 때문에 생기는 메모리 가시성 문제 와 명령어 재배치를 해결해 항상 메인 메모리에서 최신 값을 읽고 쓰게 합니다. 하지만 count++ 같은 읽기-수정-쓰기 복합 연산의 원자성 은 보장하지 못합니다. Q4. synchronized 와 ReentrantLock 의 차이점은? 모범 답안 : synchronized 는 블록 종료 시 락을 자동 해제해 간편하지만 무한 대기·인터럽트 불가·공정성 설정 불가라는 한계가 있습니다. ReentrantLock 은 tryLock 타임아웃/즉시 포기 , 인터럽트 응답, 공정성 설정, 다중 Condition 대기실 분리를 지원하며 반드시 finally 에서 unlock 해야 합니다. Q5. 데드락 Deadlock 이 발생하는 이유와 가장 실용적인 예방 방법은? 모범 답안 : 두 개 이상의 스레드가 서로 상대방이 쥔 락을 기다리며 영원히 대기하는 상태입니다. 여러 락을 잡아야 할 때 모든 스레드가 항상 동일한 순서 예: 리소스 ID 오름차순 로 락을 획득하도록 강제하거나 tryLock timeout 을 사용하면 예방할 수 있습니다. Q6. CAS Compare-And-Swap 와 AtomicInteger 의 동작 원리는? 모범 답안 : 락을 걸지 않고 CPU 하드웨어의 원자적 명령어를 사용해 \"현재 메모리 값이 예상 값과 일치할 때만 새 값으로 교체\" 하고, 실패 시 성공할 때까지 재시도합니다. 단순 카운터·상태 전환 같은 초단기 연산에서 Lock보다 훨씬 빠릅니다. Q7. HashMap , Collections.synchronizedMap , ConcurrentHashMap 의 차이는? 모범 답안 : HashMap 은 스레드 불안전해 멀티스레드에서 데이터가 유실/파괴됩니다. synchronizedMap 은 전체 Map에 단일 락을 걸어 동시성 병목이 큽니다. ConcurrentHashMap 은 읽기에는 락을 걸지 않고 쓰기 시 버킷 단위 분할 락 + CAS 를 사용해 안전성과 높은 동시 처리량을 모두 잡습니다. Q8. CopyOnWriteArrayList 는 언제 사용해야 하나요? 모범 답안 : 쓰기 add / remove 가 발생할 때마다 내부 배열 전체를 새로 복사하므로 쓰기가 잦으면 매우 느리지만, 읽기는 락 없이 초고속으로 안전하게 동작합니다. 따라서 구독자 목록, 설정 화이트리스트처럼 읽기가 99%이고 수정이 극히 드문 경우 에 최적입니다. Q9. 실무에서 Executors.newFixedThreadPool 을 그대로 쓸 때 주의해야 할 점은? 모범 답안 : 내부 작업 대기열 LinkedBlockingQueue 의 최대 크기가 무한대 Integer.MAX VALUE 여서, 갑작스러운 트래픽 폭주 시 대기열에 작업이 무한정 쌓여 OutOfMemoryError 로 서버가 죽을 수 있습니다. 운영에서는 큐 크기를 제한한 ThreadPoolExecutor 를 직접 구성하는 것이 안전합니다. Q10. Java 21 가상 스레드 Virtual Thread 는 기존 스레드와 무엇이 다른가요? 모범 답안 : 기존 플랫폼 스레드는 OS 스레드와 1:1 매핑되어 무겁지만, 가상 스레드는 JVM이 관리하는 초경량 스레드 M:N 매핑 입니다. DB나 네트워크 같은 블로킹 I/O 대기를 만나면 OS 캐리어 스레드에서 자동으로 언마운트 Unmount 되어 다른 가상 스레드에 CPU를 양보하므로, 메모리 부담 없이 수만 개의 동시 I/O 요청을 처리할 수 있습니다. Q11. BufferedInputStream 이 일반 FileInputStream 보다 100배 빠른 이유는? 모범 답안 : 1바이트씩 읽으면 매 바이트마다 OS 시스템 콜과 디스크 I/O가 발생하지만, 버퍼 스트림은 한 번의 시스템 콜로 8KB 기본값 씩 메모리에 한꺼번에 퍼 올려두고 메모리에서 읽어 시스템 콜 호출 횟수를 수천 분의 1로 줄이기 때문입니다. Q12. 대용량 파일 수 GB 을 읽을 때 Files.readAllLines 대신 무엇을 써야 하나요? 모범 답안 : readAllLines 는 파일 전체를 힙 메모리에 올려 OutOfMemoryError 를 유발하므로, 한 줄씩 지연 스트리밍하는 Files.lines path try-with-resources 로 닫기! 또는 BufferedReader.readLine 을 사용해야 합니다. Q13. 실무 네트워크 통신에서 Connect Timeout과 Read Timeout이 필수인 이유는? 모범 답안 : 외부 서버 장애나 네트워크 단절 시 타임아웃이 없으면 스레드가 영원히 대기 상태에 묶여 스레드 풀이 고갈되고, 결과적으로 외부 장애가 우리 서비스 전체 마비로 번지는 장애 전파 Cascading Failure 가 발생하기 때문입니다. Q14. 리플렉션 Reflection 은 스프링에서 어떻게 활용되며, 일반 비즈니스 코드에서 피해야 하는 이유는? 모범 답안 : 스프링은 @Component , @Autowired , @GetMapping 등을 런타임에 스캔해 빈을 생성하고 의존성을 주입·라우팅하는 데 리플렉션을 활용합니다. 하지만 컴파일 타임 타입 안전성이 깨지고 private 캡슐화를 우회하며 성능 오버헤드가 있으므로, 일반 비즈니스 로직에서는 사용하지 않습니다. Q15. 커스텀 애노테이션을 런타임 리플렉션으로 읽으려면 반드시 붙여야 하는 메타 애노테이션은? 모범 답안 : @Retention RetentionPolicy.RUNTIME 입니다. 기본값은 CLASS 라서 붙이지 않으면 JVM 실행 시점에 애노테이션 정보가 유지되지 않습니다. --- 🎓 자바 3단계 완주! 이제 스프링 트랙으로 쭉 이어가세요! - 🌱 스프링 기본편 핵심 원리 https://juim21.github.io/spring-core-lecture/ - 🚀 스프링 실전 중급편 MVC · JPA · 트랜잭션 https://juim21.github.io/spring-intermediate-lecture/ - 🏠 DevStudy 메인 학습 포털 https://juim21.github.io/"}];
+    const STORAGE_KEY = 'java_advanced_lecture_v1';
+    const SHARED_THEME_KEY = 'devstudy_theme';
+
+    let state = {
+      chapter: 'intro',
+      theme: localStorage.getItem(SHARED_THEME_KEY) || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'),
+      fontSize: 16,
+      done: {}
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      const sharedTheme = localStorage.getItem(SHARED_THEME_KEY);
+      state = { ...state, ...saved, theme: sharedTheme || saved.theme || state.theme, done: { ...(saved.done || {}) } };
+    } catch (e) {}
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        localStorage.setItem(SHARED_THEME_KEY, state.theme);
+      } catch (e) {}
+    }
+    function toggleGnbMenu(btn) {
+      const item = btn.closest('[data-dropdown]');
+      const wasOpen = item.classList.contains('open');
+      document.querySelectorAll('[data-dropdown].open').forEach(el => el.classList.remove('open'));
+      if (!wasOpen) item.classList.add('open');
+    }
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('[data-dropdown]')) {
+        document.querySelectorAll('[data-dropdown].open').forEach(el => el.classList.remove('open'));
+      }
+    });
+    let toastTimer;
+    function showSoon(name) {
+      const t = document.getElementById('toast');
+      t.textContent = '⏳ ' + name + '은(는) 준비 중입니다!';
+      t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+    }
+
+    function applyTheme() {
+      document.documentElement.setAttribute('data-theme', state.theme);
+      document.getElementById('themeBtn').textContent = state.theme === 'dark' ? '☀️' : '🌙';
+    }
+    function toggleTheme() { state.theme = state.theme === 'dark' ? 'light' : 'dark'; applyTheme(); saveState(); renderMermaid(); }
+    function applyFont() { document.documentElement.style.setProperty('--font-size', state.fontSize + 'px'); }
+    function changeFont(d) { state.fontSize = Math.max(13, Math.min(22, state.fontSize + d)); applyFont(); saveState(); }
+    function openDrawer() { document.getElementById('sidebar').classList.add('open'); document.getElementById('backdrop').classList.add('open'); }
+    function closeDrawer() { document.getElementById('sidebar').classList.remove('open'); document.getElementById('backdrop').classList.remove('open'); }
+
+    function goChapter(cid, pushHash = true) {
+      const target = document.getElementById('sec-' + cid);
+      if (!target) return;
+      document.querySelectorAll('.chapter').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.toc-item').forEach(el => el.classList.remove('active'));
+      target.classList.add('active');
+      const tocBtn = document.querySelector('[data-toc="' + cid + '"]');
+      if (tocBtn) tocBtn.classList.add('active');
+      document.getElementById('topbarTitle').textContent = target.dataset.short || '실전 자바 고급';
+      state.chapter = cid;
+      saveState();
+      if (pushHash) history.replaceState(null, '', '#' + cid);
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      updateScrollUI();
+      renderMermaidIn(target);
+    }
+
+    function scrollToId(id) { const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    function toggleDone(cid) { state.done[cid] = !state.done[cid]; saveState(); renderDoneUI(); }
+
+    function renderDoneUI() {
+      let count = 0;
+      SEARCH_INDEX.forEach(ch => {
+        const isDone = !!state.done[ch.id];
+        if (isDone) count++;
+        const checkEl = document.querySelector('[data-check="' + ch.id + '"]');
+        if (checkEl) checkEl.textContent = isDone ? '✓' : '';
+        const btn = document.querySelector('[data-done-btn="' + ch.id + '"]');
+        if (btn) {
+          btn.classList.toggle('completed', isDone);
+          btn.textContent = isDone ? '✓ 학습 완료됨 (다시 누르면 해제)' : '✓ 이 챕터 학습 완료 표시';
+        }
+      });
+      document.getElementById('progressSummary').textContent = '학습 완료: ' + count + ' / ' + SEARCH_INDEX.length;
+    }
+
+    function copyCode(btn) {
+      const code = btn.closest('.code-block').querySelector('pre code').innerText;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(code).then(() => showCopied(btn));
+      } else {
+        const ta = document.createElement('textarea'); ta.value = code; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); document.body.removeChild(ta); showCopied(btn);
+      }
+    }
+    function showCopied(btn) { btn.textContent = '복사됨!'; btn.classList.add('copied'); setTimeout(() => { btn.textContent = '복사'; btn.classList.remove('copied'); }, 1400); }
+
+    function runSearch(q) {
+      const box = document.getElementById('searchResults');
+      const query = q.trim().toLowerCase();
+      if (!query) { box.innerHTML = ''; box.classList.remove('has-results'); return; }
+      const hits = SEARCH_INDEX.filter(ch => ch.title.toLowerCase().includes(query) || ch.text.toLowerCase().includes(query));
+      if (!hits.length) { box.innerHTML = '<div style="font-size:12px;color:var(--text-muted);padding:6px;">검색 결과가 없습니다.</div>'; box.classList.add('has-results'); return; }
+      box.innerHTML = hits.map(ch => {
+        const idx = ch.text.toLowerCase().indexOf(query);
+        const snippet = idx >= 0 ? '...' + ch.text.slice(Math.max(0, idx - 20), idx + 55) + '...' : ch.title;
+        return '<button type="button" class="search-hit" onclick="goChapter(\'' + ch.id + '\'); closeDrawer();">'
+          + '<strong>' + ch.badge + ' ' + ch.title + '</strong>'
+          + '<small>' + snippet.replace(/</g, '&lt;') + '</small></button>';
+      }).join('');
+      box.classList.add('has-results');
+    }
+
+    function updateScrollUI() {
+      const scrollTop = window.scrollY || document.documentElement.scrollTop;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+      document.getElementById('progressBar').style.width = pct + '%';
+      document.getElementById('fabTop').classList.toggle('show', scrollTop > 320);
+    }
+
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a.chapter-link');
+      if (a && a.dataset.chapter) { e.preventDefault(); goChapter(a.dataset.chapter); }
+    });
+    window.addEventListener('scroll', updateScrollUI, { passive: true });
+
+    function initMermaid() {
+      if (typeof mermaid === 'undefined') return;
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: state.theme === 'dark' ? 'dark' : 'default',
+        securityLevel: 'loose',
+        flowchart: { useMaxWidth: false, htmlLabels: true }
+      });
+    }
+    async function renderMermaidIn(container) {
+      if (typeof mermaid === 'undefined') return;
+      initMermaid();
+      const nodes = container.querySelectorAll('.mermaid');
+      for (const node of nodes) {
+        const src = node.getAttribute('data-source');
+        if (!src) continue;
+        node.removeAttribute('data-processed');
+        node.textContent = src;
+      }
+      try { await mermaid.run({ nodes }); } catch (e) {}
+    }
+    function renderMermaid() {
+      const active = document.querySelector('.chapter.active');
+      if (active) renderMermaidIn(active);
+    }
+
+    applyTheme(); applyFont(); renderDoneUI();
+    const hashId = location.hash.replace('#', '');
+    if (hashId && document.getElementById('sec-' + hashId)) goChapter(hashId, false);
+    else goChapter(state.chapter, false);
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js" defer onload="renderMermaid()"></script>
+</body>
+</html>
